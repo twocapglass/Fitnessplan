@@ -39,18 +39,25 @@ fun to build. Concretely:
 |---|---|---|---|
 | 0.1 | **Auth** — Supabase Auth, email/magic-link, one account per person, grouped into a household | Currently anyone with the URL can read/write anyone's health data | Done |
 | 0.2 | **RLS rewrite** — scope `plan_ticks` / `plan_entries` to `household_id`, drop the anon-write-everything policies | Direct consequence of 0.1; the permissive policies were a reasonable choice for a private single-household tool and are not reasonable beyond it | Done |
-| 0.3 | **Plan-as-data** — move the hard-coded 12-week progression (`dayInfo`, `segsFor`) into a `plan_blocks` table | Without this, every new household needs a developer; see `Technical_Architecture.md` §3 and `src/plan-engine.js` | Done (dayInfo/segsFor only — see note below) |
+| 0.3 | **Plan-as-data** — move the hard-coded 12-week progression (`dayInfo`, `segsFor`) into a `plan_blocks` table | Without this, every new household needs a developer; see `Technical_Architecture.md` §3 and `src/plan-engine.js` | Done |
 | 0.4 | **Legal minimum** — Privacy Policy, Terms of Service, in-app health disclaimer, confirm zero-data-retention on the Anthropic API plan in use | Required before any person outside your own household sees the app, beta or not | Not started |
 
-**0.3 scope note (2026-08-02):** only `dayInfo()`/`segsFor()` were migrated to read from
-`plan_blocks`, matching the literal wording of this item and what `test/test-plan-engine.js`
-verifies. The calendar month range (currently hard-coded to Aug/Sep/Oct 2026 in `buildMonth()`),
-the isPlan tab's phase-overview cards (`vals.phaseCards`, still the original hard-coded
-arrays — `planEngine.phaseCards()` exists but has a known content mismatch, see its docstring),
-and the weight-goal pacing math in `statusFor()`/`countProgress()` (still keyed off the global
-`START`/`LAST` constants) all still assume the one seeded Chris/Martina block. A second
-household with different dates needs those generalized too before 1.1's onboarding survey can
-actually generate a working new household.
+**0.3 status (2026-08-03):** fully block-driven now, not just `dayInfo()`/`segsFor()`.
+`buildMonth()`'s calendar month range, the isPlan tab's phase-overview cards
+(`vals.phaseCards`, now `planEngine.phaseCards(block)` instead of hard-coded arrays), and the
+weight-goal pacing math in `statusFor()`/`countProgress()` all now derive from each person's
+own `plan_blocks` row (`start_date`/`end_date`/`phases`) instead of the global `START`/`LAST`
+constants. The `phaseCards()` Warm-up-row bug is fixed (filtered out, matching the old
+hand-written convention). One cosmetic side effect: the phase-overview cards now show fuller
+wording (reusing the Today tab's `segsFor()` text) instead of a separately hand-trimmed
+paraphrase, and the Saturday row reflects one specific week's rule rather than a hand-blended
+summary across the whole phase — expected, since there's now one source of truth instead of
+two hand-maintained copies that could drift. The Today tab's single shared "Week N of 12 ·
+Phase X" banner and the Coach's `planSummary()` text still use the global `START`/`LAST`
+constants deliberately (both people's blocks share identical dates today, and picking one
+person's block as the "reference" for a shared, single banner wasn't part of this item's
+literal scope) — revisit only if that banner needs to be correct for a household where the two
+members' blocks have different date ranges.
 
 **Exit criterion:** a second household can sign up, get a generated (even if generic) 12-week
 block, and use the app without seeing the first household's data.

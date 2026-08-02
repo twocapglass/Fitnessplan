@@ -19,21 +19,23 @@
  *   dayInfo(person, d) { return planEngine.dayInfo(this.state.planBlocks[person], d); }
  *   segsFor(person, info, w) { return planEngine.segsFor(this.state.planBlocks[person], w, info); }
  *
- * weekNum()/phaseOf() and everything else in the DC source (calendar month
- * generation, weight-goal pacing, the isPlan tab's phase-overview cards) still
- * use the original START/LAST module constants -- deliberately left untouched
- * in this pass, since they currently produce identical output to reading from
- * the block (the seeded block's dates match START/LAST exactly) and touching
- * them isn't in scope for this migration step. A later pass should thread
- * per-person block dates through those too before a second household with
- * different dates is onboarded.
+ * calendar month generation, weight-goal pacing, and the isPlan tab's
+ * phase-overview cards (buildMonth(), countProgress(), statusFor(),
+ * vals.phaseCards/vals.months in renderVals()) are now also block-driven
+ * (2026-08-03) -- see monthsForBlock() usage in the DC source. weekNum()/
+ * phaseOf() as bare module constants are gone from those call sites; each
+ * now derives its own bounds from state.planBlocks[person].
  *
- * KNOWN LIMITATION: phaseCards() below (used for a future "phase overview"
- * UI, not currently wired into the DC source) pushes each segment array entry
- * as its own row for a training weekday, including "Warm-up" -- the DC
- * source's own hand-written phaseCards arrays (still in place, unchanged)
- * omit "Warm-up" from that summary view. Don't wire phaseCards() in without
- * reconciling that difference first.
+ * phaseCards() below deliberately drops any segment literally named
+ * "Warm-up" from the array-based rows -- the DC source's original
+ * hand-written phaseCards arrays (now replaced by this function) omitted it
+ * as too trivial for a phase-level summary, and this keeps that convention.
+ * Everything else in a train day's segments (Kettlebell/Intervals/Core,
+ * Cardio/Strength, etc.) still shows. Note the resulting card text is fuller
+ * than the old hand-written summaries in a couple of places (this now reuses
+ * the same block-sourced wording as the Today tab's segsFor(), rather than a
+ * separately hand-trimmed paraphrase) -- an intentional side effect of having
+ * one source of truth instead of two hand-maintained copies that could drift.
  */
 
 const DAY_MS = 86400000;
@@ -154,7 +156,7 @@ function phaseCards(block) {
       if (seen.has(label)) return;
       seen.add(label);
       if (Array.isArray(rule.segments)) {
-        rule.segments.forEach(seg => rows.push(seg));
+        rule.segments.filter(seg => seg.k !== 'Warm-up').forEach(seg => rows.push(seg));
       } else {
         rows.push({ k: label, v: rule.title + (rule.sub ? ' — ' + rule.sub : '') });
       }
@@ -175,7 +177,24 @@ function countTrainDays(block) {
   return total;
 }
 
-const planEngine = { ymd, parseDate, weekNum, phaseFor, dayInfo, segsFor, phaseCards, countTrainDays };
+/** Every calendar month touched by the block's date range, inclusive, as
+ *  {year, month} (month 0-indexed, matching Date's convention) -- replaces
+ *  a hard-coded 3-month list (Aug/Sep/Oct) so buildMonth()'s caller works for
+ *  a block with different, or a different number of, months. */
+function monthsForBlock(block) {
+  if (!block) return [];
+  const start = parseDate(block.start_date), end = parseDate(block.end_date);
+  const months = [];
+  let y = start.getFullYear(), m = start.getMonth();
+  const endY = end.getFullYear(), endM = end.getMonth();
+  while (y < endY || (y === endY && m <= endM)) {
+    months.push({ year: y, month: m });
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  return months;
+}
+
+const planEngine = { ymd, parseDate, weekNum, phaseFor, dayInfo, segsFor, phaseCards, countTrainDays, monthsForBlock };
 
 // Support both a plain <script> include (window.planEngine) and a module import,
 // so it drops into the existing DC source without a build step.

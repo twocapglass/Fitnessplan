@@ -10,9 +10,11 @@
 >   bundle has no module loader, so a separate `<script src="supabase-client.js">` include
 >   (as §5 below suggests) isn't how it actually got wired in. The DC component calls
 >   `window.SupaClient.fetchTicks(householdId)` etc. directly.
-> - `src/plan-engine.js` is live and verified (`test/test-plan-engine.js`, 392/392 match) but
->   only `dayInfo()`/`segsFor()` were switched over — see `Product_Roadmap.md` §3's 0.3 note
->   for what's still hard-coded (calendar month range, phase-overview cards, goal pacing math).
+> - `src/plan-engine.js` is live and verified (`test/test-plan-engine.js`, 392/392 match on
+>   `dayInfo`/`segsFor`). As of 2026-08-03 the calendar month range, phase-overview cards, and
+>   goal-pacing math are block-driven too (`monthsForBlock()`, `phaseCards()` with its Warm-up
+>   bug fixed) — see `Product_Roadmap.md` §3 for the one deliberately-still-global exception
+>   (the Today tab's shared week/phase banner).
 > - The auth-gate script is a separate, additive `<script>` block in the real `<head>`/`<body>`
 >   of `index.html` — it does not touch the compiled DC `<script type="__bundler/...">`
 >   payload. See the memory note on DC bundle editing for how that compiled payload is
@@ -143,12 +145,12 @@ create table if not exists plan_blocks (
    `planEngine.segsFor()` — done (2026-08-02), verified byte-identical against the original
    hard-coded functions via `test/test-plan-engine.js` (392/392 match across a full sweep of
    both people's dates).
-4. **Not yet done:** generalize the rest of the DC source (calendar month range, phase-overview
-   cards, goal-pacing math) to read block dates instead of the global `START`/`LAST` constants
-   — needed before a second household with different dates can actually work. See
-   `Product_Roadmap.md` §3.
-5. Only after step 4: build the onboarding survey that generates a new `plan_blocks` row for
-   a new household, and the Coach action that proposes phase changes as a new row.
+4. Generalize the rest of the DC source (calendar month range via `monthsForBlock()`,
+   phase-overview cards via `phaseCards()`, goal-pacing math in `statusFor()`/`countProgress()`)
+   to read each person's own block dates instead of the global `START`/`LAST` constants —
+   done (2026-08-03). See `Product_Roadmap.md` §3 for the one remaining deliberate exception.
+5. Build the onboarding survey that generates a new `plan_blocks` row for a new household, and
+   the Coach action that proposes phase changes as a new row — not started.
 
 ---
 
