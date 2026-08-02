@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -X POST https://jlpiprqktobbmdcghmjl.supabase.co/auth/v1/signup -H 'apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpscGlwcnFrdG9iYm1kY2dobWpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2MDAxODUsImV4cCI6MjEwMTE3NjE4NX0.33M5vr6muD5eyfVWw7K5SFItisL7OuCc67V_kp7WlcI' -H 'Content-Type: application/json' -d '{\"email\":\"claude-test-fitnessplan-task3@mailinator.com\",\"password\":\"TestPassword123!\"}')"
+    ]
+  }
+}
