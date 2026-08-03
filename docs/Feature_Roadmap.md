@@ -1,0 +1,328 @@
+# Feature Roadmap — Master Tracker
+
+**Version 1.1** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+for the changelog.
+
+This is the living, working list of everything left to build, in the order it makes sense to
+build it. Supersedes the phase tables in `Product_Roadmap.md` for day-to-day tracking — that
+document stays as the strategic narrative (why this order, what's cut and why); this one is
+the checklist you actually work through and check off.
+
+**How to use this:** work top to bottom within each stage — items are ordered so nothing
+depends on something below it. Check items off as they ship. New ideas get added to the
+stage they logically belong to, not tacked onto the end — re-sequence if a new item should
+come earlier. `[x]` = done, `[ ]` = not started, `[~]` = partially done (see the item's note
+for what's left).
+
+---
+
+## Stage 0 — Foundation (done, except the two items marked open)
+
+> **2026-08-03 reconciliation note:** this stage was drafted in a separate chat from the one that
+> did the actual implementation work, so its checkboxes didn't reflect reality. Reconciled below.
+> Data export moved to Stage 1 (see note there) to match `Product_Roadmap.md`'s original scoping —
+> it's not a second-household safety blocker the way auth/RLS/plan-as-data are, so it doesn't need
+> to gate this stage. Household membership hardening (password auth, join-approval) is its own
+> stage now — see **Stage 0.5** below — since it was built after this checklist was first written
+> and needs its own tracking, not a silent fold-in.
+
+- [x] Enable Supabase Auth (magic-link email)
+- [x] Run `sql/002_households_and_auth_step1.sql` (households, household_members, RPC functions)
+- [x] Run `sql/001_plan_blocks.sql` (plan-as-data, replaces hard-coded 12-week progression)
+- [x] Wire Supabase access into the live DC source, replacing raw `fetch()` calls — implemented as
+      `window.SupaClient` inlined in `index.html`'s auth-gate script rather than a separate
+      `supabase-client.js` file, since the compiled DC bundle has no module loader (see
+      `Technical_Architecture.md` §5)
+- [x] Build sign-in UI (password default + magic link second tab, create/join household),
+      matching existing Modernist style — see Stage 0.5 for why password became the default
+- [ ] Both household members signed in, created/joined household — **status unconfirmed, please
+      confirm**: has Martina signed in yet?
+- [x] Run `sql/004_step2_backfill_and_rls_lockdown.sql` (backfill + RLS lockdown)
+- [x] In-app health disclaimer — one-time "Before you start" screen, shown post-sign-in/approval,
+      gated by a `localStorage` flag so it's shown once per browser
+- [~] Privacy Policy, Terms of Service — drafted (`docs/legal/privacy-policy.md`,
+      `docs/legal/terms-of-service.md`), **not yet published/linked from the app**. Both have
+      bracketed placeholders (`{{OPERATOR_NAME}}`, `{{CONTACT_EMAIL}}`, `{{JURISDICTION}}`) that
+      need Chris's input before they're accurate or linkable.
+- [ ] Confirm zero-data-retention terms active on the Anthropic API plan in use — **needs Chris's
+      action**, not verifiable from code. Anthropic's standard commercial-API policy: inputs/
+      outputs aren't used for training by default, retained up to 30 days for abuse-monitoring
+      unless a Zero Data Retention (ZDR) agreement is in place — confirming or requesting ZDR
+      requires the Anthropic Console or contacting Anthropic directly.
+
+**Exit criterion:** a second household can sign up and use the app without seeing the first
+household's data, and the plan renders from data instead of hard-coded logic. *(Caveat: a brand
+new household will have no `plan_blocks` row until Stage 1's onboarding survey ships, so "use the
+app" means "safely, with no data leakage" here, not yet "get a personalized plan out of the box.")*
+
+---
+
+## Stage 0.5 — Household Membership Hardening (done, one gap flagged open)
+
+Added mid-build, after Stage 0 was first drafted — shipped alongside the Stage 0 auth/RLS work
+rather than deferred, since it closes real gaps in the same trust boundary.
+
+- [x] Traditional email + password sign-in (`signInWithPassword`/`signUp`), made the **default**
+      tab ahead of magic link (magic link kept as the second tab — useful for signing in from a
+      new device without re-entering a password)
+- [x] Join-approval flow: `household_members.status` (`pending`/`approved`). `join_household()`
+      lands a requester as `pending`, not immediately able to read/write household data; an
+      existing approved member calls `approve_member()`/`reject_member()`. RLS on
+      `plan_ticks`/`plan_entries`/`plan_blocks` requires `status = 'approved'`, not just
+      membership.
+- [ ] **Open gap, flagged not fixed:** anyone who can prove ownership of an email address can
+      still create a brand-new household from scratch — `create_household()` has no allow-list.
+      Join-approval only helps once a household already exists with someone to approve requests.
+      Not scheduled — revisit if this app is ever advertised or shared beyond invited households.
+
+---
+
+## Stage 1 — Onboarding & Personalization Data
+
+The onboarding survey is the single input that the training plan, the exercise library, and
+the recipe system all depend on — building it once, covering all three domains, avoids
+repeated onboarding passes later.
+
+- [ ] Onboarding survey — training side: goals, body data, equipment, allergies (cross-refs
+      Stage 2), injuries, time constraints, frequency, space/environment constraints (living
+      room, garage gym, full commercial gym, outdoor park — feeds both the Exercise Library,
+      Stage 2, and Couples Harmony Workouts, Stage 6)
+- [ ] Onboarding survey — **food side**:
+  - [ ] Allergies & intolerances (structured list, not free text — see Stage 3 data model note)
+  - [ ] Cuisine preferences (multi-select: Mexican, Indian, Italian, etc.)
+  - [ ] Who cooks (one person, both, alternating)
+  - [ ] Cooking for kids? (feeds the kid-safe recipe flag in Stage 3)
+  - [ ] Time available to cook (per meal or per day)
+  - [ ] Fresh-cook vs. prep-ahead preference
+- [ ] Store onboarding survey results as structured household/person profile data (not just
+      free-text prompt context) so it's queryable for filtering, not only for AI prompt
+      injection
+- [ ] Data export (CSV/JSON) — doubles as the GDPR "right to access/portability" answer.
+      *(Moved here from Stage 0 on 2026-08-03 — not a second-household safety blocker the way
+      auth/RLS/plan-as-data are, so it doesn't need to gate the foundation stage; matches how
+      `Product_Roadmap.md` originally scoped it.)*
+- [ ] Account security hardening, expanded scope (2026-08-03): explicit "forgot password" reset
+      link, in-app password change, in-app 2FA enable/disable control, and — later — third-party
+      sign-in options ("log in with Google", "log in with Strava," etc.). The current
+      password + magic-link setup works for now and already gives an implicit recovery path
+      (a locked-out password user can still get in via magic link on the same account); this
+      item is about making that explicit and adding real 2FA/social-login control, not fixing
+      something broken today.
+
+**Exit criterion:** every household has a structured training + food profile before they see
+their first exercise or recipe suggestion.
+
+---
+
+## Stage 2 — Exercise Library Core
+
+Exercises as data, for the same reason `plan_blocks` moved the training progression out of
+hard-coded branches: right now every exercise's instructions, cues, and safety notes are
+written out in full text wherever they're used (see Chris's kettlebell routine in the current
+`plan_blocks` seed). A library lets the Coach reference `exercise_id` + a few filter tags
+instead of regenerating or re-sending full instructions each time — lower token cost, and a
+single place to maintain an exercise instead of copies scattered across plan blocks.
+
+- [ ] Exercise data model. Suggested fields: name, category (strength / cardio / mobility /
+      etc.), muscle_groups (array), equipment_required (array — matches the Stage 1
+      equipment answer and the Stage 6 equipment inventory), space_requirement (matches the
+      Stage 1 space/environment answer), difficulty_level, instructions,
+      contraindication_tags (array, **informational only** — see safety note at the end of
+      this document), parent_exercise_id (nullable — for safer/harder variants, exactly like
+      the sumo-deadlift-instead-of-swing substitution already made manually for Chris's back),
+      visibility (private / household / community), source (system-seeded / user /
+      community), created_by
+- [ ] **Exercise contraindications are a safety feature, not a preference filter** — see note
+      at the end of this document before building any AI-facing exclusion logic
+- [ ] Seed the exercise database from the exercises already defined in the live `plan_blocks`
+      seed data (Chris's kettlebell circuit, Martina's band/kettlebell progression) — a
+      like-for-like migration, same principle as the `plan_blocks` migration itself
+- [ ] Exercise browser/detail view — instructions, muscle groups, equipment needed, safer/harder variants
+- [ ] `plan_blocks` generation and the Coach reference exercises by `exercise_id` instead of
+      embedding full instructions — this is the actual token-reduction payoff
+
+**Exit criterion:** a new 12-week block (manual or Coach-generated) can be built by selecting
+exercise IDs rather than writing out instructions from scratch each time.
+
+---
+
+## Stage 3 — Recipe System Core
+
+Recipes as data, before recipes as a browsable feature. Build the model right once, since
+Stage 8 (community) and this stage's own variations both extend it rather than replace it.
+
+- [ ] Recipe data model — one canonical shape now avoids a painful migration later. Suggested
+      fields: title, cuisine_type, prep_time_minutes, cook_time_minutes, make_ahead_suitable,
+      kid_safe, allergen_tags (array), protein_source, ingredients (structured, not a blob —
+      needed for the shopping list and portion splitter), instructions, servings,
+      calorie_estimate, visibility (private / household / community), parent_recipe_id
+      (nullable — for variations, see below), created_by
+- [ ] **Allergy tagging is a safety feature, not a preference filter** — see note at the end
+      of this document before building the filtering UI
+- [ ] Recipe Browser UI — grid/list view, filter by: allergy-safe, kid-safe, cuisine type,
+      prep time, make-ahead suitability
+- [ ] Seed the recipe database (starter set — port any recipes already used in the app's
+      meal-plan examples, e.g. the dinner rotation from the current nutrition plans)
+- [ ] Recipe detail view (ingredients, instructions, nutrition estimate)
+- [ ] Recipe edit / create variations — fork an existing recipe (parent_recipe_id), swap
+      protein source or spice mix, save as a new linked recipe
+
+**Exit criterion:** either of you can browse, filter, and open a recipe without needing the
+Coach — the database stands alone as a feature.
+
+---
+
+## Stage 4 — Meal Planning Integration
+
+- [ ] Recipe Browser → date picker → push to weekly meal planner
+- [ ] Weekly meal planner updates the shopping list automatically
+- [ ] Shopping list: smart quantity units (count for eggs, grams for flour), calorie estimate
+      per list, save/reuse previous lists
+- [ ] **Couple Portion Splitter** (hero feature) — one recipe, two macro-correct portions
+      (Chris / Martina), using the household's individual profiles from Stage 1. Alongside
+      Stage 6's Couples Harmony Workouts, this is one of two hero features — both exist to make
+      the app's core purpose visible: unifying and aligning exercise and nutrition *for a
+      couple*, not just tracking one person at a time.
+- [ ] Pantry Clearer — select 3–4 leftover ingredients, AI generates a macro-accurate recipe
+      that respects the household's allergy/cuisine profile, integrates into the weekly plan
+
+**Exit criterion:** a recipe found in the browser can go from "found" to "on the shopping
+list, portioned for both of you" without manual recalculation.
+
+---
+
+## Stage 5 — Coach Intelligence & Personalization
+
+- [ ] **Generalized content feedback** — one mechanism, not two: a `content_feedback` table
+      (item_type: 'recipe' | 'exercise', item_id, household_id, person_key, rating, reason)
+      that both recipes and exercises write to. Keeps "does this household like this, and
+      why" in one place instead of drifting into two parallel systems.
+- [ ] Coach recipe suggestions filtered by the Stage 1 food profile (hard-exclude allergens,
+      soft-prefer cuisine/time/make-ahead preferences)
+- [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
+      contraindicated exercises per the person's own injury data, soft-prefer liked
+      equipment/space matches)
+- [ ] Coach adaptive learning — read `content_feedback` history (both recipes and exercises)
+      and weight future suggestions accordingly (start simple: "suggested 5 times, accepted
+      1" is a usable signal before anything more sophisticated)
+- [ ] Rolling plan blocks — once a 12-week `plan_blocks` block finishes, the Coach reviews
+      adherence, progression, and exercise-library feedback, then generates the next block
+      (referencing exercise IDs, per Stage 2) with progressed loads automatically instead of
+      needing a manual rebuild
+- [ ] Monthly survey / plan check-in — Coach reviews logged data and asks targeted questions
+      before proposing training plan changes
+- [ ] Weekly review note — short auto-generated Sunday summary, written and kept like a
+      coach's note rather than just a stats readout
+- [ ] Coach monthly/yearly summary dashboard (nutrition + exercise adherence overview)
+
+**Exit criterion:** the Coach's third suggestion — recipe or exercise — for a household is
+visibly better targeted than its first, without either of you manually re-explaining preferences.
+
+---
+
+## Stage 6 — Household & Life-Quality Features
+
+Lower-dependency, high day-to-day value — pull any of these forward if they turn out to be
+the thing that's actually causing friction in daily use.
+
+- [ ] Global Chris/Martina profile toggle moved to a sticky top header
+- [ ] Restructure into one "My Plan" section per person, split into Nutrition and Exercise
+      sub-tabs, rather than the current tab layout
+- [ ] Dedicated calendar page — week/month/year views, meals + workouts + weigh-ins + plan
+      review days together
+- [ ] Exercise type logging — run, bike, swim, etc., with distance, duration, indoor/outdoor,
+      temperature, and a calorie-burn estimate per entry
+- [ ] "How am I feeling" input (emotional + physical state) on the Today tab, feeding Coach context
+- [ ] Gym equipment inventory — structured collapsible list instead of a free-text box (feeds
+      the Stage 2 exercise-matching logic directly)
+- [ ] Medical section — qualitative only (active injuries, doctor-prescribed constraints,
+      allergies); explicitly **not** lab result upload/OCR (cut permanently, see
+      `Brand_Identity_Marketing.md` §6 — App Store Guideline 1.4.1 risk)
+- [ ] Life Pause / Holiday Mode — pause the plan, auto-recalculate on return
+- [ ] Mobile-responsive design — either detect device and adapt automatically, or a manual
+      toggle, so the web app is usable on a phone browser ahead of the native port (Stage 7)
+- [ ] Full i18n — replace the DOM-pass translation dictionary with a proper keyed `t()` system
+- [ ] **Couples Harmony Workouts** (hero feature, alongside Stage 4's Couple Portion Splitter) —
+      a weekly shared session that aligns both partners' workouts into one synchronized flow:
+  - [ ] Space-aware routing using the Stage 1 space/environment answer (living room, garage
+        gym, full gym, outdoor park)
+  - [ ] Equipment station-swapping — queries the Stage 2 exercise library for what fits the
+        available equipment; if gear is limited (e.g. one kettlebell), alternates station
+        intervals so both partners train at once without fighting over equipment
+  - [ ] Interval harmonization — shared timed work/rest blocks regardless of each partner's
+        weight/intensity
+  - [ ] Bookend recovery — 5-min synchronized warm-up/breathing to start, 10-min co-cooldown
+        (partner-assisted stretches) to end
+
+---
+
+## Stage 7 — Native App & Store Readiness
+
+- [ ] React Native (Expo) port of the validated web feature set
+- [ ] Apple HealthKit integration (read activity data)
+- [ ] Strava OAuth integration
+- [ ] RevenueCat subscriptions (freemium + household tier)
+- [ ] Native push notifications (mood check-in, dinner prep reminder, evening coach nudge)
+- [ ] FaceID / TouchID (`expo-local-authentication`)
+- [ ] Photo food logging (calorie estimate from a photo)
+- [ ] Google/Apple Calendar sync for reminders
+
+**Exit criterion:** ready to submit to app stores.
+
+---
+
+## Stage 8 — Growth & Community
+
+Recipes and exercises are treated as one community system here, not two — same rating
+mechanism, same moderation tooling, same visibility model, per the generalized
+`content_feedback` approach from Stage 5.
+
+- [ ] **Community library** — publicly browsable, growing database of both recipes and
+      exercises, separate from each household's private content
+- [ ] Ratings (1–5 or thumbs) on both recipes and exercises, sort by newest / most popular
+- [ ] Community moderation/reporting — needed before this is public: a growing
+      user-submitted library needs a way to flag incorrect allergen tags, incorrect
+      contraindication tags, or inappropriate content
+- [ ] Visibility controls — publish a household recipe or exercise to the community, or keep it private
+- [ ] Community content feeds the AI's sourcing for both recipes and exercises (larger, more
+      varied suggestion pool, lower generation cost since more content already exists as data)
+- [ ] Barcode/ingredient label image recognition
+- [ ] Photo-upload recipe creation (photo → estimated recipe + calories)
+
+**Note:** this stage is placed after native launch deliberately — a community feature needs
+real users to have any value, and needs moderation tooling that isn't worth building for a
+two-person household. Revisit sequencing once Stage 7 ships and usage data exists.
+
+---
+
+## Unscheduled / needs clarification
+
+- **Maps** (from Notes 1) — purpose unclear (exercise route tracking? recipe restaurant
+  discovery?). Not scheduled until the use case is defined.
+- **Multi-model AI routing** (Gemini/OpenAI alongside Claude) — deliberately deprioritized,
+  see `Product_Roadmap.md` §3 and `Brand_Identity_Marketing.md`. Revisit post-PMF if API
+  cost at scale justifies the added engineering/safety-policy surface.
+- **Specialized/fine-tuned coaching agent** — running a purpose-built agent for the Coach
+  role instead of a general-purpose model with a system prompt. Speculative architecture
+  idea, not a concrete feature yet — revisit once usage volume and the adaptive-learning
+  data from Stage 5 make it clear what "specialized" would actually need to mean.
+
+---
+
+## Safety note: allergy and contraindication tagging
+
+Both allergies (food) and contraindications (exercise) belong in a different category from
+taste/preference — an incorrect "allergy-safe" or "safe for back injuries" label is a genuine
+harm vector, not a bad recommendation. When Stage 2/3's tagging and Stage 5's Coach filtering
+are built:
+
+- Allergen and contraindication exclusion should be a **hard filter** (never shown, never
+  suggested), sourced from the person's own onboarding/injury data — not a ranking signal the
+  way cuisine or exercise-type preference is.
+- Community-submitted recipes and exercises (Stage 8) need their allergen/contraindication
+  tags treated as user-asserted-but-unverified — worth a visible "tagged by contributor,
+  verify for yourself" disclaimer once content isn't all coming from your own household. A
+  crowd-sourced "this is safe for bad backs" tag is not a medical claim the app should treat
+  as authoritative.
+- The Coach's system prompt should be explicit that allergen and contraindication exclusions
+  are non-negotiable constraints, not preferences to weigh against variety.

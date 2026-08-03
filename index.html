@@ -876,15 +876,39 @@ document.addEventListener('DOMContentLoaded', async function() {
     }).catch(function () {});
   }
 
+  var DISCLAIMER_ACK_KEY = 'cadence_disclaimer_ack_v1';
+
+  function renderDisclaimer(onAck) {
+    panel.innerHTML = '';
+    panel.appendChild(heading('Before you start'));
+    panel.appendChild(subtext(
+      'This app gives general fitness and nutrition information for household use. It is not medical ' +
+      'advice and does not diagnose, treat, or replace guidance from a qualified healthcare professional. ' +
+      'Talk to a doctor before starting any new exercise or nutrition program, especially with an existing ' +
+      'health condition. Calorie and macro figures are estimates, not clinical measurements.'
+    ));
+    var btn = solidBtn('I understand');
+    btn.addEventListener('click', function () {
+      try { localStorage.setItem(DISCLAIMER_ACK_KEY, '1'); } catch (e) {}
+      onAck();
+    });
+    panel.appendChild(btn);
+  }
+
   function finishGate(householdId) {
-    if (overlay) overlay.remove();
-    addSignOutButton();
-    stopPendingSelfPoll();
-    if (householdId) {
-      checkForPendingApprovals(householdId);
-      if (pendingApprovalPoll) clearInterval(pendingApprovalPoll);
-      pendingApprovalPoll = setInterval(function () { checkForPendingApprovals(householdId); }, 20000);
+    function proceed() {
+      if (overlay) overlay.remove();
+      addSignOutButton();
+      stopPendingSelfPoll();
+      if (householdId) {
+        checkForPendingApprovals(householdId);
+        if (pendingApprovalPoll) clearInterval(pendingApprovalPoll);
+        pendingApprovalPoll = setInterval(function () { checkForPendingApprovals(householdId); }, 20000);
+      }
     }
+    var acked = false;
+    try { acked = localStorage.getItem(DISCLAIMER_ACK_KEY) === '1'; } catch (e) {}
+    if (acked) { proceed(); } else { overlay.style.display = 'flex'; renderDisclaimer(proceed); }
   }
 
   function evaluate(session) {

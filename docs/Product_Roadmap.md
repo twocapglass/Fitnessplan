@@ -40,7 +40,7 @@ fun to build. Concretely:
 | 0.1 | **Auth** — Supabase Auth, email/magic-link, one account per person, grouped into a household | Currently anyone with the URL can read/write anyone's health data | Done |
 | 0.2 | **RLS rewrite** — scope `plan_ticks` / `plan_entries` to `household_id`, drop the anon-write-everything policies | Direct consequence of 0.1; the permissive policies were a reasonable choice for a private single-household tool and are not reasonable beyond it | Done |
 | 0.3 | **Plan-as-data** — move the hard-coded 12-week progression (`dayInfo`, `segsFor`) into a `plan_blocks` table | Without this, every new household needs a developer; see `Technical_Architecture.md` §3 and `src/plan-engine.js` | Done |
-| 0.4 | **Legal minimum** — Privacy Policy, Terms of Service, in-app health disclaimer, confirm zero-data-retention on the Anthropic API plan in use | Required before any person outside your own household sees the app, beta or not | Not started |
+| 0.4 | **Legal minimum** — Privacy Policy, Terms of Service, in-app health disclaimer, confirm zero-data-retention on the Anthropic API plan in use | Required before any person outside your own household sees the app, beta or not | Drafted |
 
 **0.3 status (2026-08-03):** fully block-driven now, not just `dayInfo()`/`segsFor()`.
 `buildMonth()`'s calendar month range, the isPlan tab's phase-overview cards
@@ -58,6 +58,21 @@ constants deliberately (both people's blocks share identical dates today, and pi
 person's block as the "reference" for a shared, single banner wasn't part of this item's
 literal scope) — revisit only if that banner needs to be correct for a household where the two
 members' blocks have different date ranges.
+
+**0.4 status (2026-08-03):** drafted, not published. `docs/legal/privacy-policy.md` and
+`docs/legal/terms-of-service.md` are first-pass drafts with bracketed placeholders
+(`{{OPERATOR_NAME}}`, `{{CONTACT_EMAIL}}`, `{{JURISDICTION}}`, `{{DATE}}`) that need your input
+before they're accurate or publishable — they are not linked from the app yet. The in-app health
+disclaimer **is** wired in: a one-time "Before you start" gate shown after sign-in/household
+approval, right before the app renders (guarded by a `localStorage` flag,
+`cadence_disclaimer_ack_v1`, so it's shown once per browser, not every session). On the
+Anthropic data-retention question: under Anthropic's standard commercial API terms, API
+inputs/outputs are not used to train models by default and are retained up to 30 days for
+abuse-monitoring unless the account has a Zero Data Retention (ZDR) agreement — this app's Coach
+feature calls the API directly (not the consumer Claude.ai product), so that default applies.
+Whether this specific account has (or should request) a ZDR agreement is an account-level
+setting only Anthropic can confirm — not something verifiable from the codebase — so the privacy
+policy draft flags it as a placeholder rather than asserting a status.
 
 **Exit criterion:** a second household can sign up, get a generated (even if generic) 12-week
 block, and use the app without seeing the first household's data.
@@ -87,7 +102,7 @@ Not originally in this roadmap, but shipped alongside 0.1-0.3 once the auth gate
 | # | Item | Notes |
 |---|---|---|
 | 1.1 | Onboarding survey (goals, body data, equipment, allergies, injuries, time constraints) | Feeds `plan_blocks` generation instead of a developer hand-writing it |
-| 1.2 | Couple Portion Splitter | Hero differentiator from Notes 2/3 — one recipe, two macro-correct portions |
+| 1.2 | Couple Portion Splitter | One of two hero features (see `Feature_Roadmap.md` Stage 4) — one recipe, two macro-correct portions. The other hero feature, Couples Harmony Workouts, is scoped in Stage 6 |
 | 1.3 | Rolling blocks | Finished 12-week block seeds the next one with progressed loads, via the Coach |
 | 1.4 | Data export (CSV/JSON) | Also your GDPR "right to access/portability" answer |
 | 1.5 | Global profile toggle, dedicated calendar page (week/month/year, all events) | UI polish items from Notes 1/2 — pull forward if beta users hit friction here |
