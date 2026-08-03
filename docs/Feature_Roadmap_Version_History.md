@@ -5,6 +5,32 @@ history gets a new entry.
 
 ---
 
+## v1.3 — 2026-08-03
+
+Implemented Stage 1's onboarding survey (first pass, per Chris's steer to prioritize
+implementation over an exhaustive final question set):
+
+- New tables `person_profiles` (per household_id + person_key) and `household_profiles` (per
+  household_id), `sql/010_onboarding_profiles.sql`, applied to the live project. Same
+  approved-member RLS pattern as the other household-scoped tables. Both carry a
+  `raw_answers jsonb` column so future questions don't need a migration until worth promoting
+  to a typed column.
+- Survey UI added as a new gate in the auth-gate script (after the health disclaimer, before the
+  app), covering goals, body data, equipment, space/environment, allergies, injuries, training
+  frequency, cuisine preferences, cook time, meal-prep style, and the two household-level
+  questions (who cooks, cooking for kids). Every field optional; "Skip for now" re-prompts next
+  browser session (sessionStorage) rather than never asking again, since there's no in-app place
+  yet to reopen the survey.
+- Simplification from the original bullet list: allergies are one shared field, not separate
+  training-side and food-side copies — the doc listed it twice; storing it twice would just be
+  the same data duplicated.
+- Checked off Stage 0's "both household members signed in" line — confirmed via
+  `household_members` row count (2) while applying this migration.
+- Verified: JS syntax check on both plain `<script>` blocks, and a clean headless-browser boot
+  with zero console errors. Did not simulate the survey screen itself end-to-end (would need a
+  real signed-in session) — code-reviewed instead, consistent with how the disclaimer gate was
+  verified in v1.1's session.
+
 ## v1.2 — 2026-08-03
 
 Merged Chris's addendum ("Progress Pictures, Off-Schedule Planner, Milestones & Sharing") — four

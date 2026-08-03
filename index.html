@@ -485,6 +485,25 @@ document.addEventListener('DOMContentLoaded', async function() {
           return byPerson;
         });
     },
+    // ---- Onboarding survey (Feature_Roadmap.md Stage 1) ----
+    fetchPersonProfile: function (householdId, personKey) {
+      return supa.from('person_profiles').select('*').eq('household_id', householdId).eq('person_key', personKey).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    upsertPersonProfile: function (householdId, personKey, fields) {
+      const row = Object.assign({ household_id: householdId, person_key: personKey, updated_at: new Date().toISOString() }, fields);
+      return supa.from('person_profiles').upsert(row, { onConflict: 'household_id,person_key' })
+        .then(function (r) { if (r.error) throw r.error; });
+    },
+    fetchHouseholdProfile: function (householdId) {
+      return supa.from('household_profiles').select('*').eq('household_id', householdId).maybeSingle()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    upsertHouseholdProfile: function (householdId, fields) {
+      const row = Object.assign({ household_id: householdId, updated_at: new Date().toISOString() }, fields);
+      return supa.from('household_profiles').upsert(row, { onConflict: 'household_id' })
+        .then(function (r) { if (r.error) throw r.error; });
+    },
     // Edge Function call, via the SDK's functions.invoke rather than raw fetch --
     // the ANTHROPIC_API_KEY still never reaches the client either way.
     callCoach: function (system, prompt, maxTokens) {
@@ -895,7 +914,230 @@ document.addEventListener('DOMContentLoaded', async function() {
     panel.appendChild(btn);
   }
 
-  function finishGate(householdId) {
+  // ---------------------------------------------------------------------
+  // Onboarding survey (Feature_Roadmap.md Stage 1). First-pass question set,
+  // not the final one -- every field is optional and easy to extend later
+  // (see raw_answers on person_profiles/household_profiles). Shown once per
+  // person after sign-in/disclaimer; "Skip for now" re-prompts next session
+  // (sessionStorage, not localStorage) rather than never asking again, since
+  // there's no in-app place yet to reopen this (Stage 6 restructuring should
+  // add one). Submitting -- even mostly blank -- sets completed_at and stops
+  // the prompt for good.
+  // ---------------------------------------------------------------------
+  var ONBOARDING_SKIP_PREFIX = 'cadence_onboarding_skip_';
+
+  var GOAL_OPTIONS = [
+    ['lose_weight', 'Lose weight'], ['build_muscle', 'Build muscle'],
+    ['improve_cardio', 'Improve cardio fitness'], ['general_health', 'General health / maintenance']
+  ];
+  var EQUIPMENT_OPTIONS = [
+    ['kettlebells', 'Kettlebells'], ['resistance_bands', 'Resistance bands'],
+    ['treadmill', 'Treadmill'], ['full_gym', 'Full gym access'], ['bodyweight_only', 'Bodyweight only']
+  ];
+  var SPACE_OPTIONS = [
+    ['living_room', 'Living room'], ['garage_gym', 'Garage / home gym'],
+    ['full_gym', 'Full commercial gym'], ['outdoor_park', 'Outdoor / park']
+  ];
+  var CUISINE_OPTIONS = [
+    ['italian', 'Italian'], ['mexican', 'Mexican'], ['indian', 'Indian'],
+    ['mediterranean', 'Mediterranean'], ['asian', 'Asian'], ['american', 'American']
+  ];
+
+  function fieldLabel(text) {
+    var l = document.createElement('div');
+    l.textContent = text;
+    css(l, { fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.02em', margin: '16px 0 6px' });
+    return l;
+  }
+
+  function checkboxRow(name, value, label) {
+    var wrap = document.createElement('label');
+    css(wrap, { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', margin: '4px 0', cursor: 'pointer' });
+    var input = document.createElement('input');
+    input.type = 'checkbox'; input.name = name; input.value = value;
+    var span = document.createElement('span'); span.textContent = label;
+    wrap.appendChild(input); wrap.appendChild(span);
+    return wrap;
+  }
+
+  function radioRow(name, value, label, checked) {
+    var wrap = document.createElement('label');
+    css(wrap, { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', margin: '4px 0', cursor: 'pointer' });
+    var input = document.createElement('input');
+    input.type = 'radio'; input.name = name; input.value = value;
+    if (checked) input.checked = true;
+    var span = document.createElement('span'); span.textContent = label;
+    wrap.appendChild(input); wrap.appendChild(span);
+    return wrap;
+  }
+
+  function textField(name, placeholder) {
+    var input = document.createElement('input');
+    input.type = 'text'; input.name = name; input.placeholder = placeholder;
+    css(input, fieldStyle());
+    return input;
+  }
+
+  function numberField(name, placeholder) {
+    var input = document.createElement('input');
+    input.type = 'number'; input.name = name; input.placeholder = placeholder;
+    css(input, fieldStyle());
+    return input;
+  }
+
+  function textareaField(name, placeholder) {
+    var t = document.createElement('textarea');
+    t.name = name; t.placeholder = placeholder; t.rows = 3;
+    css(t, fieldStyle());
+    return t;
+  }
+
+  function renderOnboardingSurvey(householdId, personKey, onDone, skipKey) {
+    css(panel, { maxWidth: '480px', maxHeight: '86vh', overflowY: 'auto' });
+    panel.innerHTML = '';
+    panel.appendChild(heading('Your profile'));
+    panel.appendChild(subtext(
+      'A few questions to personalize your plan and meals. Every field is optional, and you ' +
+      'can revisit this later — nothing here blocks using the app.'
+    ));
+
+    var form = document.createElement('div');
+
+    form.appendChild(fieldLabel('Goals'));
+    GOAL_OPTIONS.forEach(function (o) { form.appendChild(checkboxRow('goals', o[0], o[1])); });
+    form.appendChild(textField('goals_other', 'Other goal (optional)'));
+
+    form.appendChild(fieldLabel('Body data'));
+    form.appendChild(numberField('height_cm', 'Height (cm)'));
+    form.appendChild(numberField('starting_weight_kg', 'Starting weight (kg)'));
+    form.appendChild(numberField('age_years', 'Age (years)'));
+
+    form.appendChild(fieldLabel('Equipment you have access to'));
+    EQUIPMENT_OPTIONS.forEach(function (o) { form.appendChild(checkboxRow('equipment', o[0], o[1])); });
+    form.appendChild(textField('equipment_other', 'Other equipment (optional)'));
+
+    form.appendChild(fieldLabel('Where you train'));
+    SPACE_OPTIONS.forEach(function (o) { form.appendChild(checkboxRow('space_environment', o[0], o[1])); });
+
+    form.appendChild(fieldLabel('Allergies & intolerances'));
+    form.appendChild(textField('allergies', 'Comma-separated, e.g. peanuts, shellfish'));
+
+    form.appendChild(fieldLabel('Injuries or physical constraints'));
+    form.appendChild(textareaField('injuries_notes', 'e.g. lower back — avoid loaded spinal flexion'));
+
+    form.appendChild(fieldLabel('Training frequency'));
+    form.appendChild(numberField('sessions_per_week', 'Sessions per week'));
+    form.appendChild(numberField('minutes_per_session', 'Minutes per session'));
+
+    form.appendChild(fieldLabel('Cuisine preferences'));
+    CUISINE_OPTIONS.forEach(function (o) { form.appendChild(checkboxRow('cuisine_preferences', o[0], o[1])); });
+    form.appendChild(textField('cuisine_other', 'Other cuisine (optional)'));
+
+    form.appendChild(fieldLabel('Cook time available per meal'));
+    form.appendChild(numberField('cook_time_minutes', 'Minutes'));
+
+    form.appendChild(fieldLabel('Fresh-cook or prep-ahead?'));
+    form.appendChild(radioRow('meal_prep_style', 'fresh', 'Fresh each time', true));
+    form.appendChild(radioRow('meal_prep_style', 'prep_ahead', 'Prep-ahead in batches', false));
+    form.appendChild(radioRow('meal_prep_style', 'mixed', 'Mix of both', false));
+
+    form.appendChild(divider());
+    form.appendChild(fieldLabel('Household — who cooks?'));
+    form.appendChild(radioRow('who_cooks', 'chris', 'Chris', false));
+    form.appendChild(radioRow('who_cooks', 'martina', 'Martina', false));
+    form.appendChild(radioRow('who_cooks', 'both', 'Both', true));
+    form.appendChild(radioRow('who_cooks', 'alternating', 'Alternating', false));
+    form.appendChild(checkboxRow('cooking_for_kids', '1', 'Cooking for kids'));
+
+    panel.appendChild(form);
+
+    var errEl = null;
+    var saveBtn = solidBtn('Save & continue');
+    css(saveBtn, { marginTop: '20px' });
+    saveBtn.addEventListener('click', function () {
+      saveBtn.textContent = 'Saving…'; saveBtn.disabled = true;
+      function getChecked(name) {
+        return Array.prototype.slice.call(form.querySelectorAll('input[name="' + name + '"]:checked')).map(function (i) { return i.value; });
+      }
+      function getRadio(name) {
+        var el = form.querySelector('input[name="' + name + '"]:checked');
+        return el ? el.value : null;
+      }
+      function getVal(name) {
+        var el = form.querySelector('[name="' + name + '"]');
+        return el ? el.value.trim() : '';
+      }
+      function getNum(name) {
+        var v = getVal(name);
+        return v === '' ? null : Number(v);
+      }
+      var allergiesRaw = getVal('allergies');
+      var personFields = {
+        goals: getChecked('goals'),
+        goals_other: getVal('goals_other') || null,
+        height_cm: getNum('height_cm'),
+        starting_weight_kg: getNum('starting_weight_kg'),
+        age_years: getNum('age_years'),
+        equipment: getChecked('equipment'),
+        equipment_other: getVal('equipment_other') || null,
+        space_environment: getChecked('space_environment'),
+        allergies: allergiesRaw ? allergiesRaw.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [],
+        injuries_notes: getVal('injuries_notes') || null,
+        sessions_per_week: getNum('sessions_per_week'),
+        minutes_per_session: getNum('minutes_per_session'),
+        cuisine_preferences: getChecked('cuisine_preferences'),
+        cuisine_other: getVal('cuisine_other') || null,
+        cook_time_minutes: getNum('cook_time_minutes'),
+        meal_prep_style: getRadio('meal_prep_style'),
+        completed_at: new Date().toISOString()
+      };
+      var householdFields = {
+        who_cooks: getRadio('who_cooks'),
+        cooking_for_kids: !!form.querySelector('input[name="cooking_for_kids"]:checked')
+      };
+      Promise.all([
+        window.SupaClient.upsertPersonProfile(householdId, personKey, personFields),
+        window.SupaClient.upsertHouseholdProfile(householdId, householdFields)
+      ]).then(function () {
+        onDone();
+      }).catch(function (e) {
+        console.error('[auth-gate] onboarding save failed', e);
+        saveBtn.textContent = 'Save & continue'; saveBtn.disabled = false;
+        if (!errEl) { errEl = errorBox('Could not save — check your connection and try again.'); panel.appendChild(errEl); }
+      });
+    });
+    panel.appendChild(saveBtn);
+
+    var skipBtn = document.createElement('button');
+    skipBtn.textContent = 'Skip for now';
+    css(skipBtn, {
+      width: '100%', padding: '10px', border: 'none', background: 'none', color: INK, opacity: '0.6',
+      fontFamily: 'inherit', fontSize: '13px', cursor: 'pointer', marginTop: '8px', textDecoration: 'underline'
+    });
+    skipBtn.addEventListener('click', function () {
+      try { sessionStorage.setItem(skipKey, '1'); } catch (e) {}
+      onDone();
+    });
+    panel.appendChild(skipBtn);
+  }
+
+  function maybeShowOnboarding(householdId, personKey, onDone) {
+    if (!householdId || !personKey) { onDone(); return; }
+    var skipKey = ONBOARDING_SKIP_PREFIX + householdId + ':' + personKey;
+    var skipped = false;
+    try { skipped = sessionStorage.getItem(skipKey) === '1'; } catch (e) {}
+    if (skipped) { onDone(); return; }
+    window.SupaClient.fetchPersonProfile(householdId, personKey).then(function (profile) {
+      if (profile && profile.completed_at) { onDone(); return; }
+      overlay.style.display = 'flex';
+      renderOnboardingSurvey(householdId, personKey, onDone, skipKey);
+    }).catch(function (err) {
+      console.error('[auth-gate] fetchPersonProfile failed', err);
+      onDone(); // fail open -- don't block app usage on a profile-fetch error
+    });
+  }
+
+  function finishGate(householdId, personKey) {
     function proceed() {
       if (overlay) overlay.remove();
       addSignOutButton();
@@ -906,9 +1148,12 @@ document.addEventListener('DOMContentLoaded', async function() {
         pendingApprovalPoll = setInterval(function () { checkForPendingApprovals(householdId); }, 20000);
       }
     }
+    function afterDisclaimer() {
+      maybeShowOnboarding(householdId, personKey, proceed);
+    }
     var acked = false;
     try { acked = localStorage.getItem(DISCLAIMER_ACK_KEY) === '1'; } catch (e) {}
-    if (acked) { proceed(); } else { overlay.style.display = 'flex'; renderDisclaimer(proceed); }
+    if (acked) { afterDisclaimer(); } else { overlay.style.display = 'flex'; renderDisclaimer(afterDisclaimer); }
   }
 
   function evaluate(session) {
@@ -926,7 +1171,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         }, 5000);
       } else {
         stopPendingSelfPoll();
-        finishGate(membership.household_id);
+        finishGate(membership.household_id, membership.person_key);
       }
     }).catch(function (err) {
       console.error('[auth-gate] getMyMembership failed', err);

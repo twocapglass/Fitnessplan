@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.2** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.3** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -16,7 +16,7 @@ for what's left).
 
 ---
 
-## Stage 0 — Foundation (done, except the two items marked open)
+## Stage 0 — Foundation (done, except two items needing Chris's action)
 
 > **2026-08-03 reconciliation note:** this stage was drafted in a separate chat from the one that
 > did the actual implementation work, so its checkboxes didn't reflect reality. Reconciled below.
@@ -35,8 +35,8 @@ for what's left).
       `Technical_Architecture.md` §5)
 - [x] Build sign-in UI (password default + magic link second tab, create/join household),
       matching existing Modernist style — see Stage 0.5 for why password became the default
-- [ ] Both household members signed in, created/joined household — **status unconfirmed, please
-      confirm**: has Martina signed in yet?
+- [x] Both household members signed in, created/joined household — confirmed 2026-08-03 via
+      `household_members` row count (2 rows) while applying the Stage 1 migration below
 - [x] Run `sql/004_step2_backfill_and_rls_lockdown.sql` (backfill + RLS lockdown)
 - [x] In-app health disclaimer — one-time "Before you start" screen, shown post-sign-in/approval,
       gated by a `localStorage` flag so it's shown once per browser
@@ -83,20 +83,38 @@ The onboarding survey is the single input that the training plan, the exercise l
 the recipe system all depend on — building it once, covering all three domains, avoids
 repeated onboarding passes later.
 
-- [ ] Onboarding survey — training side: goals, body data, equipment, allergies (cross-refs
+- [x] Onboarding survey — training side: goals, body data, equipment, allergies (cross-refs
       Stage 2), injuries, time constraints, frequency, space/environment constraints (living
       room, garage gym, full commercial gym, outdoor park — feeds both the Exercise Library,
-      Stage 2, and Couples Harmony Workouts, Stage 6)
-- [ ] Onboarding survey — **food side**:
-  - [ ] Allergies & intolerances (structured list, not free text — see Stage 3 data model note)
-  - [ ] Cuisine preferences (multi-select: Mexican, Indian, Italian, etc.)
-  - [ ] Who cooks (one person, both, alternating)
-  - [ ] Cooking for kids? (feeds the kid-safe recipe flag in Stage 3)
-  - [ ] Time available to cook (per meal or per day)
-  - [ ] Fresh-cook vs. prep-ahead preference
-- [ ] Store onboarding survey results as structured household/person profile data (not just
-      free-text prompt context) so it's queryable for filtering, not only for AI prompt
-      injection
+      Stage 2, and Couples Harmony Workouts, Stage 6). **First-pass question set** (2026-08-03),
+      not the final one — see note below.
+- [x] Onboarding survey — **food side**:
+  - [~] Allergies & intolerances — shared with the training-side allergies field above rather
+        than a second copy (comma-separated input, parsed into a `text[]` array — "structured"
+        in the sense of being queryable per-item, but not yet a canonical allergen taxonomy/
+        dropdown; revisit when Stage 3's real allergy safety-filtering is built)
+  - [x] Cuisine preferences (multi-select: Italian, Mexican, Indian, Mediterranean, Asian,
+        American, + free text)
+  - [x] Who cooks (Chris, Martina, both, alternating) — stored at the household level, not
+        per-person
+  - [x] Cooking for kids? (household level)
+  - [x] Time available to cook (minutes per meal)
+  - [x] Fresh-cook vs. prep-ahead preference
+- [x] Store onboarding survey results as structured household/person profile data — two new
+      tables, `person_profiles` (per household_id + person_key) and `household_profiles` (per
+      household_id, for the shared who-cooks/cooking-for-kids answers), `sql/010_onboarding_
+      profiles.sql`, same approved-member RLS pattern as the other household-scoped tables.
+      Each table has a `raw_answers jsonb` escape hatch so new questions don't need a migration
+      until they're worth promoting to a typed column.
+
+> **2026-08-03 implementation note:** built as a first pass, per Chris's steer to focus on
+> implementation over an exhaustive final question set. Shown as a gate in the auth-gate script
+> (after the health disclaimer, before the app), keyed off `person_profiles.completed_at` so it's
+> per-device-independent (checked in Supabase, not localStorage) — "Skip for now" re-prompts next
+> browser session rather than never again, since there's no in-app place yet to reopen it; that's
+> a natural fit for Stage 6's planned tab restructuring. Every field is optional and the household-
+> level fields (who cooks, cooking for kids) get overwritten by whoever submits the form most
+> recently — fine for two people who can coordinate, not designed for larger households.
 - [ ] Data export (CSV/JSON) — doubles as the GDPR "right to access/portability" answer.
       *(Moved here from Stage 0 on 2026-08-03 — not a second-household safety blocker the way
       auth/RLS/plan-as-data are, so it doesn't need to gate the foundation stage; matches how
