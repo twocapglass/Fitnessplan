@@ -5,6 +5,30 @@ history gets a new entry.
 
 ---
 
+## v1.2 — 2026-08-03
+
+Merged Chris's addendum ("Progress Pictures, Off-Schedule Planner, Milestones & Sharing") — four
+new features, placed by dependency rather than by re-copying stage numbers, per the addendum's
+own instruction:
+
+- **Joint progress pictures** (Stage 6) — depends only on auth/household/Storage, already in
+  place, so it doesn't block on anything else in the doc. Client-side compression, mandatory
+  EXIF/GPS stripping on upload, and private-by-default household-scoped storage specified as
+  requirements, not options.
+- **Off-Schedule Workout Planner** (Stage 5, nested under Coach Intelligence) — an extension of
+  the Coach's suggestion logic, not a separate system, so it's a sub-item there rather than its
+  own stage. Includes the `situational_workout_templates` cross-household caching design.
+- **Milestones & badges** (Stage 6, right after progress pictures) — sequenced after progress
+  pictures specifically so shareable exports can include a before/after, though the badge
+  mechanic itself only depends on already-early logged data.
+- **Social sharing**, split across two placements per its own two tiers: the web/Web-Share-API
+  tier ships alongside Milestones & badges (Stage 6); native share-sheet posting (Instagram
+  Stories, TikTok, etc.) is scoped in Stage 7 alongside the Expo port, since it isn't achievable
+  well from a web page.
+- Added a **Privacy note: progress photos and shareable exports** section, adjacent to (not
+  replacing) the existing allergy/contraindication safety note — same hard-boundary principle,
+  applied to photo/location/sharing data instead of health-safety data.
+
 ## v1.1 — 2026-08-03
 
 Reconciliation pass — the doc was originally drafted in a separate chat from the one doing the

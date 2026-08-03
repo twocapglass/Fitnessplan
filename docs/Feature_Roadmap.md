@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.1** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.2** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -202,6 +202,24 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
       contraindicated exercises per the person's own injury data, soft-prefer liked
       equipment/space matches)
+- [ ] **Off-Schedule Workout Planner** — optional Coach-assisted mode for the existing "add
+      activity" feature, for situations with different equipment/space than usual (business
+      trip, holiday, hotel gym). An extension of the Coach's suggestion capability, not a
+      separate system — depends on both the Stage 2 exercise library and the Coach suggestion
+      logic above, so it can't be built before either exists.
+  - [ ] Ad hoc equipment/space input, reusing the same equipment/space vocabulary as onboarding
+        (Stage 1) and the exercise library (Stage 2), entered per-session rather than as a
+        standing profile
+  - [ ] Coach generates a suggested session by querying the exercise library filtered to the ad
+        hoc constraints first, falling back to AI generation only for equipment/space
+        combinations not already covered
+  - [ ] `situational_workout_templates` table — caches generated sessions by an (equipment,
+        space, duration) signature, so the same "hotel gym, 30 min" request doesn't re-trigger
+        an AI call for every household that hits it; first request generates and caches, every
+        subsequent request from any household reuses it. Same token-reduction logic as the
+        exercise library (Stage 2), applied at the session level instead of the
+        individual-exercise level.
+  - [ ] Logged session integrates with the existing activity log like any other workout
 - [ ] Coach adaptive learning — read `content_feedback` history (both recipes and exercises)
       and weight future suggestions accordingly (start simple: "suggested 5 times, accepted
       1" is a usable signal before anything more sophisticated)
@@ -230,6 +248,35 @@ the thing that's actually causing friction in daily use.
       sub-tabs, rather than the current tab layout
 - [ ] Dedicated calendar page — week/month/year views, meals + workouts + weigh-ins + plan
       review days together
+- [ ] **Joint progress pictures** — both partners' progress photos, trackable together in the
+      Coach/Body section, for visual progress over time. Depends only on auth + household model
+      + Supabase Storage (already in place) — no dependency on recipes, exercises, or the Coach,
+      so it can ship earlier than this stage if convenient.
+  - [ ] Client-side compression before upload, capped to a normal mobile screen's native
+        resolution (e.g. long edge ~1170–1290px, WebP or high-quality JPEG) — the large original
+        never leaves the phone, cutting both storage cost and exposure
+  - [ ] **Strip EXIF metadata (especially GPS location) on upload, before the file is persisted**
+        — progress photos routinely carry geolocation in EXIF by default; this is a privacy
+        requirement, not a nice-to-have (see the privacy note at the end of this document)
+  - [ ] Private by default: household-scoped storage, signed URLs, never public — a hard
+        boundary no future community feature is allowed to relax (see privacy note)
+- [ ] **Milestones & badges** — badges for workouts completed, meals logged, weight lost, muscle
+      gained, etc., plus a shareable image/video export of a milestone. Sequenced right after
+      progress pictures so the export can include a before/after, though the badge mechanic
+      itself only depends on logged history (workouts, weigh-ins, meals), which exists soon
+      after auth — not blocked by progress pictures, just better with them.
+  - [ ] Milestone/badge data model: a catalog of milestone definitions (criteria_type +
+        threshold — e.g. `workouts_completed >= 20`, `weight_lost_kg >= 5`) and a per-person
+        achievement log
+  - [ ] Trigger logic checks thresholds when relevant data is logged (a workout tick, a
+        weigh-in, a meal entry) — event-driven, not a scheduled batch job
+  - [ ] Badge display in the Coach/Body section
+  - [ ] Shareable export: auto-generated image or short video summarizing a milestone or a
+        progress-picture before/after, sized for common social formats (square/story ratios)
+- [ ] **Social sharing (web tier)** — download the generated export, or the Web Share API where
+      supported. Ships alongside Milestones & badges above, on the current web app — the
+      native-posting tier (Instagram Stories, TikTok, etc.) needs real share-sheet integration
+      and is scoped in Stage 7 instead, since it isn't achievable well from a web page.
 - [ ] Exercise type logging — run, bike, swim, etc., with distance, duration, indoor/outdoor,
       temperature, and a calorie-burn estimate per entry
 - [ ] "How am I feeling" input (emotional + physical state) on the Today tab, feeding Coach context
@@ -266,6 +313,9 @@ the thing that's actually causing friction in daily use.
 - [ ] FaceID / TouchID (`expo-local-authentication`)
 - [ ] Photo food logging (calorie estimate from a photo)
 - [ ] Google/Apple Calendar sync for reminders
+- [ ] Native social sharing (Instagram Stories, TikTok, etc.) via `expo-sharing` / native
+      share-sheet integration — the native-posting tier of Stage 6's Social sharing feature;
+      not achievable well from a web page, so it waits for this stage
 
 **Exit criterion:** ready to submit to app stores.
 
@@ -326,3 +376,19 @@ are built:
   as authoritative.
 - The Coach's system prompt should be explicit that allergen and contraindication exclusions
   are non-negotiable constraints, not preferences to weigh against variety.
+
+---
+
+## Privacy note: progress photos and shareable exports
+
+Same principle as the safety note above — hard-excluded/protected data categories vs. soft
+preferences — applied to a different domain. Progress photos and their downstream shareable
+exports (Stage 6) carry more privacy weight than most other content in the app:
+
+- Private by default, household-scoped, **never** entering any community/public surface the
+  app builds later (Stage 8) — a hard boundary, not a default a future visibility toggle could
+  relax.
+- EXIF metadata (especially GPS location) stripped on upload, before the file is persisted.
+- Shareable exports should require the person to explicitly confirm exactly what's included in
+  each specific post — which photo, whether exact weight numbers are shown — rather than ever
+  auto-generating and posting on someone's behalf. The person decides per-share, every time.
