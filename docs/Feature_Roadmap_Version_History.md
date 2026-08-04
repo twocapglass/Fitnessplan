@@ -5,6 +5,91 @@ history gets a new entry.
 
 ---
 
+## v1.10 — 2026-08-04
+
+Started Stage 3 (Recipe System Core), mirroring Stage 2's approach exactly, plus a real live UX
+complaint that fed directly into the schema design.
+
+- **Three new tables** (`sql/014_recipes_and_ingredients.sql`): `recipes` (per-recipe metadata,
+  `household_id` nullable like `exercises`), `ingredients` (a reusable, searchable catalog — same
+  design principle as `exercises`, and the actual enabler of the multiselect/search request
+  below), `recipe_ingredients` (the join table fulfilling the roadmap's original
+  "ingredients, structured not a blob" requirement).
+- **Seeded from real hardcoded data**: 47 ingredients from the app's existing `FOOD_INFO`
+  constant, 9 breakfast recipes from `RECIPES` — the same "hardcoded, needs to become data"
+  situation `plan_blocks` and the exercise library were both in. Dinner recipes deliberately not
+  seeded (they're flexible templates with built-in alternatives or non-ingredient placeholders
+  like `Treat`/`Ate out` — forcing them into fixed lists would misrepresent them).
+  `calorie_estimate` on each seeded recipe is computed from its linked ingredients and matches
+  the original hardcoded sums exactly.
+- **New requirement, per Chris**: the current Meals-tab meal-builder (one category-scoped
+  single-select dropdown per row) is flagged as genuinely cumbersome — whatever replaces it needs
+  a searchable multiselect against the `ingredients` catalog instead. Documented as a Stage 3
+  requirement; not built yet (needs the compiled-bundle edit pipeline, deferred like the exercise
+  browser).
+- Added `window.SupaClient.fetchRecipes()` / `fetchIngredients()` (plain-script edit, verified
+  clean boot).
+- Added the intake mechanism for the broader recipe library: `docs/recipe_library_template.csv` +
+  `docs/recipe_ingredients_template.csv` (two linked files — metadata vs. the long/relational
+  ingredients-per-recipe list) + `docs/recipe_library_template_guide.md`, including a full
+  reference list of the 47 already-seeded ingredient names so new entries reuse consistent
+  spelling.
+
+## v1.9 — 2026-08-04
+
+Added the intake mechanism for the broader exercise library (bodyweight, free weights, gym
+machines, calisthenics, yoga, pilates, physical-therapy-style — Chris's stated eventual goal):
+`docs/exercise_library_template.csv` (fillable, one row per exercise, four example rows
+demonstrating the `movement_family` pattern — including one that joins the `squat` family
+already live in the database) plus `docs/exercise_library_template_guide.md` (column reference
+and, most importantly, a worked explanation of `movement_family` vs. `parent_exercise_name` —
+the exact distinction that needed a same-day fix in v1.8). Added a Stage 2 checklist item
+tracking this as not-yet-started, waiting on Chris.
+
+## v1.8 — 2026-08-04
+
+Chris reinforced a design requirement before Stage 2 went further: individual exercises within
+a workout day must be independently interchangeable — e.g. a barbell/dumbbell/kettlebell sumo
+deadlift should each be their own distinct row, but swappable for the same workout slot.
+
+- **New fields** (`sql/012_exercise_interchangeability.sql`): `movement_family` (equipment-
+  agnostic grouping tag — `squat`, `cardio_interval`, etc.) and `discipline` (cross-cutting
+  labels like `calisthenics`/`yoga`/`pilates`, kept separate from `category` per Chris's
+  explicit choice — an exercise can be `category: 'stretching'` and `discipline: ['yoga']`
+  simultaneously).
+- **Same-day correction** (`sql/013_fix_movement_family_naming.sql`): 012's first backfill
+  mistakenly grouped Kettlebell Swing and Kettlebell Sumo Deadlift under one equipment-coupled
+  family (`kb_hip_hinge`) — caught when Chris asked "does barbell vs. dumbbell vs. kettlebell
+  sumo deadlift fit the new schema?" and the equipment-baked-into-the-name answer was clearly
+  wrong. Swing and Sumo Deadlift are different movement patterns whose real relationship is
+  already `parent_exercise_id` (safety substitution), not equipment interchangeability — each
+  now has its own equipment-agnostic family (`swing`, `sumo_deadlift`).
+- **New Stage 2 requirement documented** (not built yet): the deferred `plan_blocks`-references-
+  `exercise_id` refactor needs a slot-based session structure — one `exercise_id` per slot, not
+  the current collapsed-text-blob segments — or per-exercise swapping can't work.
+
+## v1.7 — 2026-08-04
+
+Started Stage 2 (Exercise Library Core), scoped to its two lowest-risk items — schema and seed
+data — with the browser UI and the `plan_blocks`-references-`exercise_id` refactor explicitly
+deferred (real app UI needs the compiled-bundle edit pipeline and deserves a UX pass with
+Chris first; the refactor is premature before either a browser view or Coach-generation flow
+exists to benefit from it).
+
+- New `exercises` table (`sql/011_exercises.sql`), applied to the live project. Unlike
+  `plan_blocks`/`plan_entries`/`person_profiles`, `household_id` is **nullable** — `null` means
+  system-seeded/global (visible to every household), matching the doc's own visibility/source
+  design rather than forcing this shared reference library into a household-scoped shape.
+- Seeded 12 exercises from the actual live `plan_blocks` data (Chris's kettlebell circuit,
+  Martina's band/kettlebell/cardio progression) — including a real `parent_exercise_id` link
+  from Kettlebell Sumo Deadlift back to Kettlebell Swing, encoding the back-safety substitution
+  already made manually for Chris as actual linked data.
+- Added `window.SupaClient.fetchExercises()` to the auth-gate script (plain-script edit, no
+  bundle risk) — plumbing for whichever browser UI/Coach feature reads this table first, without
+  committing to that feature's design yet.
+- Verified: JS syntax check, clean headless boot (zero console errors), and a live query
+  confirming all 12 rows landed with the parent link intact.
+
 ## v1.6 — 2026-08-04
 
 Closed two loose ends before starting Stage 2:

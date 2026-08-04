@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.6** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.10** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -165,27 +165,84 @@ written out in full text wherever they're used (see Chris's kettlebell routine i
 instead of regenerating or re-sending full instructions each time — lower token cost, and a
 single place to maintain an exercise instead of copies scattered across plan blocks.
 
-- [ ] Exercise data model. Suggested fields: name, category (strength / cardio / mobility /
-      **warmup / breathing / stretching**, the last three added 2026-08-04 for Stage 6's joint
-      warm-up/breathing/stretching feature — no new table, this field just gets three more
-      values), muscle_groups (array), equipment_required (array — matches the Stage 1
-      equipment answer and the Stage 6 equipment inventory), space_requirement (matches the
-      Stage 1 space/environment answer), difficulty_level, instructions,
-      contraindication_tags (array, **informational only** — see safety note at the end of
-      this document), **target_area** (added 2026-08-04: lower_back / feet / neck / shoulders /
-      hips / general — lets warmup/breathing/stretching content be matched to a person's
-      reported tension areas, see the Stage 1 onboarding addition and Stage 6), parent_exercise_id
-      (nullable — for safer/harder variants, exactly like the sumo-deadlift-instead-of-swing
-      substitution already made manually for Chris's back), visibility (private / household /
-      community), source (system-seeded / user / community), created_by
-- [ ] **Exercise contraindications are a safety feature, not a preference filter** — see note
-      at the end of this document before building any AI-facing exclusion logic
-- [ ] Seed the exercise database from the exercises already defined in the live `plan_blocks`
-      seed data (Chris's kettlebell circuit, Martina's band/kettlebell progression) — a
-      like-for-like migration, same principle as the `plan_blocks` migration itself
-- [ ] Exercise browser/detail view — instructions, muscle groups, equipment needed, safer/harder variants
+- [x] Exercise data model — `exercises` table, `sql/011_exercises.sql`: name, category (strength
+      / cardio / mobility / warmup / breathing / stretching), muscle_groups (array),
+      equipment_required (array — matches the Stage 1 equipment answer), space_requirement
+      (array), difficulty_level (beginner/intermediate/advanced), instructions,
+      contraindication_tags (array, **informational only** — see safety note at the end of this
+      document), target_area (array: lower_back / feet / neck / shoulders / hips / general — for
+      Stage 6's warm-up matching), parent_exercise_id (nullable, self-referencing — for safer/
+      harder variants), visibility (private / household / community), source (system-seeded /
+      user / community), created_by. `household_id` is **nullable** (deliberate departure from
+      the pattern on `plan_blocks`/`plan_entries`/`person_profiles`, which are always
+      household-scoped): `null` means system-seeded/global, visible to every household, not just
+      this one — exercises are a shared reference library, not per-household data. Same RLS
+      pattern otherwise (approved-member read/write; `household_id is null` rows are read-only
+      to everyone via RLS, writable only by migrations).
+- [x] **Interchangeability fields** (added 2026-08-04, `sql/012_exercise_interchangeability.sql`,
+      corrected same day in `sql/013_fix_movement_family_naming.sql` — see below; per Chris:
+      individual exercises within a workout day need to be independently swappable — e.g. a
+      barbell sumo deadlift, a dumbbell sumo deadlift, and a kettlebell sumo deadlift should each
+      be their own distinct row, but all three interchangeable for the same workout slot):
+      - `movement_family` (text, nullable) — a plain grouping tag shared by exercises that do
+        the same fundamental movement, **named equipment-agnostically** so a future barbell/
+        dumbbell variant can join the same family as the kettlebell one (e.g. `sumo_deadlift`,
+        not `kb_sumo_deadlift`). Backfilled on the 12 seed rows: `squat` groups Kettlebell Box
+        Goblet Squat with Band Squat; `cardio_interval` groups Treadmill Interval Walk/Run with
+        Cardio Intervals (Walk/Bike) — concrete examples of "same movement, different equipment,
+        interchangeable." **Kept strictly separate from `parent_exercise_id`**, which stays
+        reserved for the safety-driven "easier/harder/safer variant of" meaning (Swing → Sumo
+        Deadlift). 013 fixes a same-day mistake in 012, which had incorrectly grouped Swing and
+        Sumo Deadlift under one equipment-coupled family (`kb_hip_hinge`) — those are different
+        movement patterns (ballistic vs. controlled hip hinge) whose real relationship is
+        already `parent_exercise_id`, not an equipment-interchangeability one; each now has its
+        own equipment-agnostic family (`swing`, `sumo_deadlift`) instead.
+      - `discipline` (text[], default empty) — cross-cutting labels (yoga, pilates, calisthenics,
+        physical_therapy, etc.) that don't map onto one `category` value, kept **separate from**
+        `category` rather than folded into it (Chris's call, 2026-08-04) — an exercise can be
+        `category: 'stretching'` and `discipline: ['yoga']` at the same time. Only backfilled
+        where genuinely accurate today (`Front Plank`, `Wall/Knee Push-up` → `['calisthenics']`);
+        empty on the rest since kettlebell/band training doesn't cleanly belong to any of the
+        listed disciplines. The broader vision — bodyweight, free weights, gym machines,
+        calisthenics, yoga, pilates, physical-therapy-style exercises, all as distinct
+        combinable/interchangeable records — is a later seeding effort, not scoped yet;
+        `equipment_required` already handles bodyweight/free-weights/gym-machines (open-ended
+        array, no schema change needed) and `discipline` is now ready for the rest.
+- [ ] **Slot-based session structure** (added 2026-08-04, requirement for the deferred
+      `plan_blocks`-references-`exercise_id` item below, not built yet): when that refactor
+      happens, each workout day must be a list of independent **slots** — one `exercise_id` +
+      sets/reps/weight per slot — rather than the current collapsed-text-blob segments (e.g.
+      Chris's Monday "Kettlebell" segment is one string covering three exercises at once). Only
+      a slot-per-exercise structure lets a future "swap this exercise" feature substitute one
+      slot's `exercise_id` (filtered by `movement_family` and the household's available
+      equipment) without touching the rest of the day.
+- [x] **Exercise contraindications are a safety feature, not a preference filter** — see note
+      at the end of this document before building any AI-facing exclusion logic. (Standing
+      reminder, not an implementation task — kept as its own line so it isn't missed.)
+- [x] Seed the exercise database from the exercises already defined in the live `plan_blocks`
+      seed data (Chris's kettlebell circuit, Martina's band/kettlebell/cardio progression) — 12
+      exercises, `source: 'system-seeded'`, `household_id: null`. Includes the
+      **Kettlebell Swing → Kettlebell Sumo Deadlift** `parent_exercise_id` link — the actual
+      substitution already made manually for Chris's back, now real linked data instead of only
+      a text description inside `plan_blocks`.
+- [ ] **Bulk-seed the broader library** (bodyweight, free weights, gym machines, calisthenics,
+      yoga, pilates, physical-therapy-style, etc. — Chris's stated eventual goal). Not started —
+      `docs/exercise_library_template.csv` + `docs/exercise_library_template_guide.md` (added
+      2026-08-04) are the intake mechanism: a fillable CSV covering every `exercises` column,
+      with a guide explaining the `movement_family` (same movement, different equipment) vs.
+      `parent_exercise_name` (safety substitution) distinction — the exact thing that needed a
+      same-day fix in the first 12 rows. Waiting on Chris to fill it in and hand it back.
+- [ ] Exercise browser/detail view — instructions, muscle groups, equipment needed, safer/harder
+      variants. **Deliberately deferred (2026-08-04):** this is real app UI, which means editing
+      the compiled DC bundle (the extract/splice pipeline, not a plain-script edit like the
+      onboarding survey) — worth designing the UX with Chris rather than guessing. Backend is
+      ready: `window.SupaClient.fetchExercises()` already exists and returns every readable
+      exercise (system-seeded + this household's own, RLS-filtered).
 - [ ] `plan_blocks` generation and the Coach reference exercises by `exercise_id` instead of
-      embedding full instructions — this is the actual token-reduction payoff
+      embedding full instructions — this is the actual token-reduction payoff. **Deliberately
+      deferred (2026-08-04):** a real architectural change to how the training plan is
+      structured; premature before there's a browser view or Coach-generation flow to benefit
+      from it.
 
 **Exit criterion:** a new 12-week block (manual or Coach-generated) can be built by selecting
 exercise IDs rather than writing out instructions from scratch each time.
@@ -197,18 +254,55 @@ exercise IDs rather than writing out instructions from scratch each time.
 Recipes as data, before recipes as a browsable feature. Build the model right once, since
 Stage 8 (community) and this stage's own variations both extend it rather than replace it.
 
-- [ ] Recipe data model — one canonical shape now avoids a painful migration later. Suggested
-      fields: title, cuisine_type, prep_time_minutes, cook_time_minutes, make_ahead_suitable,
-      kid_safe, allergen_tags (array), protein_source, ingredients (structured, not a blob —
-      needed for the shopping list and portion splitter), instructions, servings,
-      calorie_estimate, visibility (private / household / community), parent_recipe_id
-      (nullable — for variations, see below), created_by
-- [ ] **Allergy tagging is a safety feature, not a preference filter** — see note at the end
-      of this document before building the filtering UI
+- [x] Recipe data model — **three tables, not one**, `sql/014_recipes_and_ingredients.sql`,
+      mirroring Stage 2's exercise-library design:
+      - `recipes` — title, meal_slot (breakfast/lunch/dinner/snack — added beyond the roadmap's
+        original field list, since the app's actual hardcoded recipe data is already organized
+        this way), cuisine_type, prep_time_minutes, cook_time_minutes, make_ahead_suitable,
+        kid_safe, allergen_tags (array), protein_source, instructions, servings,
+        calorie_estimate, visibility, source, parent_recipe_id (nullable — for variations),
+        created_by. `household_id` **nullable**, same reasoning as `exercises` — `null` means
+        system-seeded/global.
+      - `ingredients` — a **reusable, searchable catalog**, not a blob embedded per recipe: name,
+        category, default_unit (g/ml/count), calories_per_unit, allergen_tags, visibility,
+        source, created_by. This is what actually makes a proper multiselect/search ingredient
+        picker possible later — see the note below on the current Meals-tab dropdown.
+      - `recipe_ingredients` — the join table fulfilling the roadmap's original "ingredients
+        (structured, not a blob)" requirement: recipe_id, ingredient_id, quantity (in the
+        ingredient's own unit), display_order, notes.
+- [x] **Allergy tagging is a safety feature, not a preference filter** — see note at the end
+      of this document before building the filtering UI. (Standing reminder, kept as its own
+      line so it isn't missed, same as Stage 2's contraindication note.)
+- [x] Seed the recipe database (starter set — ported from the app's actual hardcoded `FOOD_INFO`
+      (47 ingredients) and `RECIPES` (breakfast recipes) constants, the same "hardcoded, needs to
+      become data" situation `plan_blocks` and the exercise library were both in before their own
+      migrations). 9 breakfast recipes seeded cleanly. **Dinner recipes deliberately not seeded**
+      — the hardcoded dinner "recipes" are mostly flexible templates with built-in alternatives
+      ("Chicken or tuna," "Lentils or tofu") or non-ingredient placeholders (`Treat`, `Ate out`),
+      so forcing them into fixed ingredient lists would misrepresent them; left for Chris to
+      redo properly via the template below instead of a mechanical port.
+- [ ] **Bulk-seed the broader recipe library** (Chris's stated goal, same shape as Stage 2's
+      exercise intake). Not started — `docs/recipe_library_template.csv` +
+      `docs/recipe_ingredients_template.csv` + `docs/recipe_library_template_guide.md` (added
+      2026-08-04) are the intake mechanism: two linked CSVs (recipe metadata, and a long/
+      relational ingredients-per-recipe list) plus a guide explaining why ingredients need to
+      stay a shared, consistently-named catalog rather than free text per recipe. Waiting on
+      Chris to fill it in and hand it back.
 - [ ] Recipe Browser UI — grid/list view, filter by: allergy-safe, kid-safe, cuisine type,
-      prep time, make-ahead suitability
-- [ ] Seed the recipe database (starter set — port any recipes already used in the app's
-      meal-plan examples, e.g. the dinner rotation from the current nutrition plans)
+      prep time, make-ahead suitability. **Deliberately deferred (2026-08-04)**, same reasoning
+      as Stage 2's exercise browser: real app UI needs the compiled-bundle edit pipeline, worth
+      designing with Chris first. Backend is ready: `window.SupaClient.fetchRecipes()` and
+      `fetchIngredients()` already exist.
+- [ ] **Ingredient picker: searchable multiselect, not a single-select dropdown** (added
+      2026-08-04, per Chris — flagged as cumbersome in the *existing, live* Meals tab, not a
+      hypothetical future problem). The current meal-builder (`dinnerRows`/`plateRows` in the
+      compiled app source) renders one category-scoped `<select>` per row (Base/Protein/Carb),
+      one ingredient at a time, with a manual "add row" step to include more — exactly the
+      cumbersome flow described. Whatever UI eventually replaces it (this Recipe Browser, and/or
+      a rebuilt Meals tab querying `ingredients` instead of the hardcoded `FOOD_INFO`/`RECIPES`
+      constants) **must** offer a type-to-filter search plus multiselect against the
+      `ingredients` catalog instead of one dropdown per slot. Not built yet — tracked here so it
+      isn't lost before that UI work starts.
 - [ ] Recipe detail view (ingredients, instructions, nutrition estimate)
 - [ ] Recipe edit / create variations — fork an existing recipe (parent_recipe_id), swap
       protein source or spice mix, save as a new linked recipe

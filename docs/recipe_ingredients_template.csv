@@ -1,0 +1,9 @@
+recipe_title,ingredient_name,quantity,unit,notes
+Salmon Traybake,Salmon,340,,EXAMPLE ROW — matches the existing "Salmon" ingredient already in the database (unit left blank since it already exists)
+Salmon Traybake,New potatoes,400,,EXAMPLE ROW — matches existing "New potatoes" ingredient
+Salmon Traybake,Courgette,300,,EXAMPLE ROW — matches existing "Courgette" ingredient
+Salmon Traybake,Olive oil,15,,EXAMPLE ROW — matches existing "Olive oil" ingredient
+Chicken & Quinoa Bowl,Chicken breast,300,,EXAMPLE ROW — matches existing "Chicken breast" ingredient
+Chicken & Quinoa Bowl,Quinoa,200,,EXAMPLE ROW — matches existing "Quinoa" ingredient
+Chicken & Quinoa Bowl,Leafy greens / salad mix,100,,EXAMPLE ROW — matches existing "Leafy greens / salad mix" ingredient
+Chicken & Quinoa Bowl,Feta cheese,60,g,"EXAMPLE ROW — a NEW ingredient not yet in the database, so unit is filled in (g/ml/count)"

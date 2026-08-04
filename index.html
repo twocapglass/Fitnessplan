@@ -504,6 +504,24 @@ document.addEventListener('DOMContentLoaded', async function() {
       return supa.from('household_profiles').upsert(row, { onConflict: 'household_id' })
         .then(function (r) { if (r.error) throw r.error; });
     },
+    // ---- Exercise library (Feature_Roadmap.md Stage 2) ----
+    // No householdId param needed -- RLS already returns system-seeded rows
+    // (household_id is null) plus this household's own private ones.
+    fetchExercises: function () {
+      return supa.from('exercises').select('*').order('category').order('name')
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    // ---- Recipe system (Feature_Roadmap.md Stage 3) ----
+    // No householdId param needed on either -- same RLS-driven visibility as
+    // fetchExercises above.
+    fetchIngredients: function () {
+      return supa.from('ingredients').select('*').order('category').order('name')
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    fetchRecipes: function () {
+      return supa.from('recipes').select('*, recipe_ingredients(id, quantity, display_order, notes, ingredients(name, default_unit, calories_per_unit))').order('meal_slot').order('title')
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
     // Edge Function call, via the SDK's functions.invoke rather than raw fetch --
     // the ANTHROPIC_API_KEY still never reaches the client either way.
     callCoach: function (system, prompt, maxTokens) {
