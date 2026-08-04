@@ -5,6 +5,49 @@ history gets a new entry.
 
 ---
 
+## v1.5 — 2026-08-04
+
+`docs/couples_fitness_wellness_app_landscape.md` — the source document `Competitive_Landscape_
+Addendum.md` supplements — was added to the repo (it was missing when v1.4 merged the
+addendum; see that entry below). Read in full and cross-checked against the addendum's
+citations: §8.4 ("Couple-Oriented Recovery"), §8.6 ("Relationship-Sensitive Motivation"), and
+the §10–11 phasing description (nutrition as Phase 4, after gamification/Phase 2 and recovery/
+Phase 3) all verified accurate against the actual text. No corrections needed to the addendum.
+
+One addition merged from the source doc itself, not already captured via the addendum: **Stage
+6** — added a bullet under Couples Harmony Workouts for per-partner exercise variants within
+the same session (§8.1's "shared but personalised training," flagged there as the single
+biggest unresolved gap across every competitor reviewed). No new infrastructure needed — reuses
+Stage 2's existing `parent_exercise_id` field, the same mechanism already used manually for
+Chris's sumo-deadlift-instead-of-swing back substitution.
+
+## v1.4 — 2026-08-04
+
+Merged two new docs Chris added directly to the repo: `Feature_Addendum_3.md` (joint warm-up/
+breathing/stretching, a permanent no-stakes design constraint, a brand-voice note) and
+`Competitive_Landscape_Addendum.md` (competitive research supplementing a `couples_fitness_
+wellness_app_landscape.md` document that is **not present in this repo** — section references
+like §8.4/§8.6/§10–11 in the addendum point to it and couldn't be verified against the source).
+
+- **Stage 6** — generalized the "bookend recovery" bullet under Couples Harmony Workouts into
+  "Joint warm-up, breathing & stretching," available on any couples session (not just the
+  weekly Harmony Workout), symptom-targeted rather than generic, explicitly not a mindfulness
+  program.
+- **Stage 2** — extended the exercise data model's `category` field with `warmup`/`breathing`/
+  `stretching`, added a `target_area` tag. No new table.
+- **Stage 1** — added an open (not yet implemented) "tension/discomfort areas" onboarding
+  question, deliberately kept separate from the injuries/medical field, to feed the Stage 6
+  feature above.
+- **New permanent design constraint**: no stakes, wagers, or penalty mechanics, anywhere, ever
+  — added alongside the existing allergy/privacy notes. Corrected `Competitive_Landscape_
+  Addendum.md` §4, which had originally framed this as "opt-in if ever added" — that framing is
+  superseded.
+- **Brand_Identity_Marketing.md** — added a Voice & tone note (recovery content stays in the
+  app's direct/practical register, not wellness-app vocabulary) and refreshed a stale §6
+  cross-reference to item 0.4's actual status.
+- **Competitive_Landscape_Addendum.md** — marked its own "recovery/mindfulness content has no
+  presence in Feature_Roadmap.md" observation as resolved, pointing to where it landed.
+
 ## v1.3 — 2026-08-03
 
 Implemented Stage 1's onboarding survey (first pass, per Chris's steer to prioritize

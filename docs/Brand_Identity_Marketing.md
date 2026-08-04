@@ -50,6 +50,22 @@ clear payoff.
 this same Modernist system — same ink/ground/accent colors, Archivo, 2px borders, uppercase
 labels — so the brand stayed consistent through that work.)*
 
+### Voice & tone (added 2026-08-04)
+
+Applies to any copy written for the app, but flagged here specifically because of Stage 6's
+new joint warm-up/breathing/stretching feature (`Feature_Roadmap.md`) — recovery/mindfulness
+content is exactly the kind of feature that tends to drift into a tone this app shouldn't have.
+
+**Recovery content (warm-ups, breathing, stretching) should read like the rest of the app's
+coaching voice — direct and practical — not like a meditation app.** Compare the existing
+kettlebell instructions ("keep your chest up, push your hips back") to how a typical wellness
+app would phrase a stretch ("gently invite length into your spine as you breathe into the
+stillness"). This app uses the first register, always. No "journey," "mindful," "invite,"
+"release," or similar wellness-app vocabulary. A stretch gets named for what it does ("lower
+back release, 60 seconds") and described in plain instructions, the same way the kettlebell
+exercises already are. The goal is a happy medium between "no recovery content at all" and
+"full wellness-app aesthetic" — useful and frictionless, not aesthetic or performative.
+
 ---
 
 ## 3. Marketing strategy (from Notes 4/5, retained — this thinking is solid)
@@ -120,8 +136,9 @@ scenario you're actually in.
   upload/interpretation (Notes 2's own risk assessment). Keep this cut permanent, not
   "V2 roadmap" — reintroducing it later still triggers the same review risk.
 - **Guideline 5.1.1 (data collection & storage):** requires a clear, accessible privacy
-  policy and in-app account deletion — both already on the Phase 0 legal checklist in
-  `Product_Roadmap.md` (item 0.4, not yet started).
+  policy and in-app account deletion — both on the Phase 0 legal checklist in
+  `Product_Roadmap.md`/`Feature_Roadmap.md` (item 0.4: Privacy Policy drafted 2026-08-03 but
+  not yet published/linked from the app; in-app account deletion not yet built).
 - **Small Business Program (15% commission)** is correctly identified as available for
   developers earning under $1M/year — worth applying for as soon as the developer account
   exists, since the discount doesn't apply retroactively.

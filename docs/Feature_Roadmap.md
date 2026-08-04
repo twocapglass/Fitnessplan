@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.3** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.5** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -115,6 +115,16 @@ repeated onboarding passes later.
 > a natural fit for Stage 6's planned tab restructuring. Every field is optional and the household-
 > level fields (who cooks, cooking for kids) get overwritten by whoever submits the form most
 > recently — fine for two people who can coordinate, not designed for larger households.
+- [ ] **Tension/discomfort areas** question (added 2026-08-04, for Stage 6's joint warm-up/
+      breathing/stretching feature): "Where do you tend to carry tension or discomfort?" —
+      multi-select (lower back, neck, feet, shoulders, hips, none). Deliberately separate from
+      the injuries/medical field above — an injury is a specific event or diagnosis, this is
+      normal everyday tension and shouldn't carry the same weight. Casual and revisitable, not
+      locked to the initial survey — needs an in-app way to edit it later, same gap as "no way
+      to reopen the survey yet" already noted above. **Not yet implemented** — the survey that
+      shipped 2026-08-03 doesn't have this field; add it (and wire it into Stage 6's warm-up
+      matching logic) together, whenever that feature is built. Can land in `raw_answers` in the
+      meantime without a migration if it's needed sooner than the rest of Stage 6.
 - [ ] Data export (CSV/JSON) — doubles as the GDPR "right to access/portability" answer.
       *(Moved here from Stage 0 on 2026-08-03 — not a second-household safety blocker the way
       auth/RLS/plan-as-data are, so it doesn't need to gate the foundation stage; matches how
@@ -142,14 +152,18 @@ instead of regenerating or re-sending full instructions each time — lower toke
 single place to maintain an exercise instead of copies scattered across plan blocks.
 
 - [ ] Exercise data model. Suggested fields: name, category (strength / cardio / mobility /
-      etc.), muscle_groups (array), equipment_required (array — matches the Stage 1
+      **warmup / breathing / stretching**, the last three added 2026-08-04 for Stage 6's joint
+      warm-up/breathing/stretching feature — no new table, this field just gets three more
+      values), muscle_groups (array), equipment_required (array — matches the Stage 1
       equipment answer and the Stage 6 equipment inventory), space_requirement (matches the
       Stage 1 space/environment answer), difficulty_level, instructions,
       contraindication_tags (array, **informational only** — see safety note at the end of
-      this document), parent_exercise_id (nullable — for safer/harder variants, exactly like
-      the sumo-deadlift-instead-of-swing substitution already made manually for Chris's back),
-      visibility (private / household / community), source (system-seeded / user /
-      community), created_by
+      this document), **target_area** (added 2026-08-04: lower_back / feet / neck / shoulders /
+      hips / general — lets warmup/breathing/stretching content be matched to a person's
+      reported tension areas, see the Stage 1 onboarding addition and Stage 6), parent_exercise_id
+      (nullable — for safer/harder variants, exactly like the sumo-deadlift-instead-of-swing
+      substitution already made manually for Chris's back), visibility (private / household /
+      community), source (system-seeded / user / community), created_by
 - [ ] **Exercise contraindications are a safety feature, not a preference filter** — see note
       at the end of this document before building any AI-facing exclusion logic
 - [ ] Seed the exercise database from the exercises already defined in the live `plan_blocks`
@@ -316,8 +330,30 @@ the thing that's actually causing friction in daily use.
         intervals so both partners train at once without fighting over equipment
   - [ ] Interval harmonization — shared timed work/rest blocks regardless of each partner's
         weight/intensity
-  - [ ] Bookend recovery — 5-min synchronized warm-up/breathing to start, 10-min co-cooldown
-        (partner-assisted stretches) to end
+  - [ ] **Per-partner exercise variants within the same session** (added 2026-08-04, from
+        `couples_fitness_wellness_app_landscape.md` §8.1 — "shared but personalised training"
+        is flagged there as the single biggest unresolved gap across every competitor reviewed:
+        no app lets two people do the same interval/session structure while each does a
+        variant matched to their own level — e.g. one partner does the full exercise, the other
+        an easier/harder variant, same timing, separately recorded). Already has the
+        infrastructure it needs: Stage 2's `parent_exercise_id` field (safer/harder variants) —
+        this is the same substitution already made manually for Chris's back (sumo deadlift
+        instead of swing), generalized so Harmony Workouts can pick the right variant per
+        partner automatically instead of that being a one-off manual edit.
+  - [ ] **Joint warm-up, breathing & stretching** (generalized 2026-08-04 from the original
+        "bookend recovery" concept, per `Competitive_Landscape_Addendum.md`/
+        `Feature_Addendum_3.md`) — available on *any* couples session, not only the weekly
+        Harmony Workout: an optional 5-minute warm-up, a short anti-stress breathing exercise,
+        and a stretching session, both partners together, targeted at each person's actual
+        reported tension areas (Stage 1's new tension/discomfort question above) rather than
+        generic content. One-tap "add 5 minutes" or "skip to workout," fully skippable either
+        way, no follow-up questions attached to the choice. **Explicitly not** a mindfulness
+        program, meditation library, or anything that scores/comments on presence or
+        mindfulness — purely functional (loosen up, breathe, stretch, done). No new table:
+        reuses the Stage 2 exercise library with its new `warmup`/`breathing`/`stretching`
+        categories and `target_area` tag, and the session timer already scoped above. See the
+        brand-voice note in `Brand_Identity_Marketing.md` before writing any copy for this —
+        this is exactly the kind of feature that tends to drift into the wrong tone.
 
 ---
 
@@ -410,3 +446,23 @@ exports (Stage 6) carry more privacy weight than most other content in the app:
 - Shareable exports should require the person to explicitly confirm exactly what's included in
   each specific post — which photo, whether exact weight numbers are shown — rather than ever
   auto-generating and posting on someone's behalf. The person decides per-share, every time.
+
+---
+
+## Design constraint: no stakes, wagers, or bets
+
+Added 2026-08-04, from competitive research (`Competitive_Landscape_Addendum.md`) and
+`Feature_Addendum_3.md`. Same category as the two notes above — a hard rule, not a default that
+could be revisited feature-by-feature:
+
+> **No stakes, wagers, or penalty mechanics, anywhere in the app, under any framing.** Some
+> competitor apps in this category use missed-goal penalties or partner wagers as their core
+> engagement loop, and it appears to work for at least one of them (Sweatmates — "owe your
+> partner dinner if you miss your goal," apparently central to its organic TikTok virality).
+> It's deliberately excluded here — not deprioritized, not "off by default," excluded.
+> Motivation design in this app stays cooperative and reward-based only: positive reinforcement,
+> shared goals, no mechanic where one partner owes the other something for falling short.
+
+This corrects an earlier, weaker framing in `Competitive_Landscape_Addendum.md` §4
+("stakes/wager mechanic, if ever added, strictly opt-in") — that framing is superseded and
+shouldn't be carried forward; the addendum itself has been updated to match.
