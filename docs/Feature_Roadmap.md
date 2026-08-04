@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.5** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.6** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -115,16 +115,30 @@ repeated onboarding passes later.
 > a natural fit for Stage 6's planned tab restructuring. Every field is optional and the household-
 > level fields (who cooks, cooking for kids) get overwritten by whoever submits the form most
 > recently — fine for two people who can coordinate, not designed for larger households.
-- [ ] **Tension/discomfort areas** question (added 2026-08-04, for Stage 6's joint warm-up/
-      breathing/stretching feature): "Where do you tend to carry tension or discomfort?" —
-      multi-select (lower back, neck, feet, shoulders, hips, none). Deliberately separate from
-      the injuries/medical field above — an injury is a specific event or diagnosis, this is
-      normal everyday tension and shouldn't carry the same weight. Casual and revisitable, not
-      locked to the initial survey — needs an in-app way to edit it later, same gap as "no way
-      to reopen the survey yet" already noted above. **Not yet implemented** — the survey that
-      shipped 2026-08-03 doesn't have this field; add it (and wire it into Stage 6's warm-up
-      matching logic) together, whenever that feature is built. Can land in `raw_answers` in the
-      meantime without a migration if it's needed sooner than the rest of Stage 6.
+- [ ] **Tension/discomfort areas** question, for Stage 6's joint warm-up/breathing/stretching
+      feature: "Where do you tend to carry tension or discomfort?" — multi-select (lower back,
+      neck, feet, shoulders, hips, none). Deliberately separate from the injuries/medical field
+      above — an injury is a specific event or diagnosis, this is normal everyday tension and
+      shouldn't carry the same weight. **Scheduled to ship together with Stage 6, not before** —
+      confirmed 2026-08-04: there is no value in adding this field earlier, since nothing reads
+      it until the warm-up-matching logic exists, and building the field UI twice (once now,
+      once again when Stage 6 needs its own edit surface anyway) is wasted work. Build it as
+      part of the Stage 6 profile-editing UI below, not as a standalone add to the initial
+      survey.
+- [ ] **Edit onboarding answers after initial completion** (added 2026-08-04 — Chris: "this
+      will be fundamental if medications/dosage change or new injuries occur"). Right now
+      there's no way to change any onboarding answer once submitted — goals, body data,
+      equipment, **allergies, injuries**, cuisine preferences, all of it. That's a real gap, not
+      just a UX nicety: injuries and allergies feed the hard-exclusion safety logic in Stage
+      2/3 (see the safety note at the end of this document) — if a new injury, a resolved one,
+      or a medication/dosage change isn't reflected, the Coach keeps filtering against stale
+      data, which is the opposite of what that hard-filter guarantee is supposed to protect
+      against. **The backend already supports this for free** — `upsertPersonProfile`/
+      `upsertHouseholdProfile` are upsert-based (see `sql/010_onboarding_profiles.sql`), so
+      resubmitting the onboarding form for a person who's already completed it just updates
+      their row; nothing to change there. The only missing piece is an in-app entry point to
+      reopen the form after the initial gate has passed — that's the Stage 6 profile-editing UI
+      item below, not new backend work.
 - [ ] Data export (CSV/JSON) — doubles as the GDPR "right to access/portability" answer.
       *(Moved here from Stage 0 on 2026-08-03 — not a second-household safety blocker the way
       auth/RLS/plan-as-data are, so it doesn't need to gate the foundation stage; matches how
@@ -278,6 +292,12 @@ the thing that's actually causing friction in daily use.
 - [ ] Global Chris/Martina profile toggle moved to a sticky top header
 - [ ] Restructure into one "My Plan" section per person, split into Nutrition and Exercise
       sub-tabs, rather than the current tab layout
+- [ ] **Edit onboarding/profile answers UI** (added 2026-08-04) — an in-app screen to review and
+      change any Stage 1 onboarding answer after initial completion: goals, body data,
+      equipment, allergies, injuries, cuisine preferences, everything. This is the natural home
+      for the two Stage 1 items above (reopening the survey at all, and the tension/discomfort
+      question specifically — build all three together, not separately). Just a UI: the
+      `person_profiles`/`household_profiles` upserts it needs already exist and already work.
 - [ ] Dedicated calendar page — week/month/year views, meals + workouts + weigh-ins + plan
       review days together
 - [ ] **Joint progress pictures** — both partners' progress photos, trackable together in the
@@ -430,6 +450,13 @@ are built:
   as authoritative.
 - The Coach's system prompt should be explicit that allergen and contraindication exclusions
   are non-negotiable constraints, not preferences to weigh against variety.
+- **The hard-filter guarantee is only as good as the underlying data's freshness.** A new
+  injury, a resolved one, a new allergy, or a medication/dosage change that isn't reflected in
+  `person_profiles` means the Coach keeps filtering against stale data — silently wrong in
+  either direction (missing a new real constraint, or needlessly excluding something no longer
+  relevant). This is why Stage 6's onboarding/profile edit UI (see Stage 1 and Stage 6) isn't
+  optional polish — without it, the hard-filter promise above degrades the moment anyone's
+  situation changes after their first survey.
 
 ---
 

@@ -5,6 +5,23 @@ history gets a new entry.
 
 ---
 
+## v1.6 — 2026-08-04
+
+Closed two loose ends before starting Stage 2:
+
+- **Tension/discomfort areas** (Stage 1) — explicitly re-scoped to ship together with Stage 6's
+  new profile-editing UI rather than as a standalone add now, since nothing reads it until the
+  warm-up-matching logic exists.
+- **New item, per Chris:** "Edit onboarding answers after initial completion" (Stage 1) — flagged
+  as safety-relevant, not just UX: injuries and allergies feed the hard-exclusion filtering
+  planned for Stage 2/3, so stale answers after a medication/dosage change or a new injury
+  silently undermine that guarantee. Noted that the backend already supports this for free
+  (`upsertPersonProfile`/`upsertHouseholdProfile` are upsert-based) — only a UI entry point is
+  missing. Added the corresponding Stage 6 checklist item ("Edit onboarding/profile answers UI")
+  as the home for all three related items (reopen the survey, tension/discomfort, general
+  editing). Also added a bullet to the existing allergy/contraindication safety note connecting
+  data freshness to the hard-filter guarantee.
+
 ## v1.5 — 2026-08-04
 
 `docs/couples_fitness_wellness_app_landscape.md` — the source document `Competitive_Landscape_
