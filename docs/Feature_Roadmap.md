@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.10** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.11** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -342,6 +342,67 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
       contraindicated exercises per the person's own injury data, soft-prefer liked
       equipment/space matches)
+- [ ] **Universal voice/text Coach input** (added 2026-08-04, from `Feature_Addendum_5.md`) — a
+      shared text-plus-microphone component, usable anywhere the Coach can be asked something
+      (recipe suggestions, workout suggestions, general Coach questions, and the post-workout
+      note below), rather than each feature building its own bespoke input. First concrete
+      application: **recipe suggestions** — alongside the existing dropdown filters (cuisine,
+      allergy-safe, kid-safe, prep time), add free text/voice so someone can just say "something
+      quick with chicken that isn't spicy." Keep the dropdowns; this is additive, not a
+      replacement — structured filters are faster for a narrow, well-defined ask, natural
+      language is better for something harder to express as checkboxes. Reuses the post-workout
+      note's on-device transcription pipeline below directly — no separate transcription
+      infrastructure. **Screen-scoped, not a general chat-anywhere box, at least initially** —
+      routing on *where* the input was opened (Recipe Browser vs. workout suggestion vs.
+      general) is simpler than full intent classification and gets most of the value; a general
+      "ask anywhere" mode is a reasonable later extension, not required to ship this.
+  - [ ] **Safety: free text never bypasses hard-exclusion filters.** A recipe request that would
+        involve a logged allergen, or an exercise request conflicting with a logged
+        contraindication, gets the same hard exclusion it would via structured filters,
+        regardless of how the request arrived — enforced in the query-construction layer that
+        turns a free-text request into an actual lookup, not left for the model to catch
+        case-by-case in conversation. Same non-negotiable-constraint principle as the safety
+        note at the end of this document, applied to a new input surface.
+  - [ ] Cost profile differs from the post-workout note's tiny extraction calls below — a
+        natural-language recipe/workout suggestion is a full generation task (existing Haiku/
+        Sonnet "complex task" routing in `Brand_Identity_Marketing.md`), not a new cost category.
+        What changes is invocation *frequency*: lowering the friction to ask likely increases
+        how often the Coach gets used at all — worth watching against the existing cost model
+        as this rolls out, not assuming it's cost-neutral just because per-call pricing hasn't
+        changed.
+- [ ] **Post-workout questionnaire + voice/text enrichment** (added 2026-08-04, from
+      `Feature_Addendum_4.md`). **Gap worth flagging: the base questionnaire this extends was
+      described as already decided in a prior "Addendum 2," but that document was never
+      actually committed to this repo** — same referenced-but-missing-source situation as
+      HANDOFF.md and the competitive-landscape doc earlier in this project. The description
+      below is reconstructed entirely from what `Feature_Addendum_4.md` says about extending it
+      (a fast sliders/icons check-in after logging a workout, writing to a `workout_feedback`
+      table), not from an original spec — **please confirm this matches what you actually
+      intended** before it gets built. Also worth reconciling against Stage 6's existing "How am
+      I feeling" input below — unclear whether these are the same feature or two distinct ones
+      (general daily check-in vs. workout-specific).
+  - [ ] Fast default stays sliders/icons, done in under 10 seconds. On top of that, an optional
+        "want to tell your coach more?" step lets someone type or speak a free-text note instead
+        of/alongside the sliders — structured signal stays the fast default; free text adds
+        nuance sliders can't ("lower back was fine warming up, only bothered me on the last few
+        reps").
+  - [ ] **Transcription: on-device only, never a cloud speech-to-text API** — Apple's Speech
+        framework / Android's SpeechRecognizer. Two independent reasons converge on this: it's
+        free, and the audio never leaves the device (a cloud STT service would be a third-party
+        subprocessor needing privacy-policy/DPA disclosure — avoided entirely by staying
+        on-device, which matters given this app's GDPR posture, see `Brand_Identity_Marketing.md`
+        §5).
+  - [ ] Extraction: a small Claude Haiku call on the resulting text only (never the audio),
+        pulling structured signals (pain location, mood shift, a notable quote) into
+        `workout_feedback` fields — `raw_note` (text) and `note_source` ('voice'|'text') are the
+        two new columns this needs on top of whatever Addendum 2 already defined. Token cost is
+        negligible (roughly $0.001–0.002 per note) — not a real constraint on how often this
+        gets offered.
+  - [ ] Same privacy treatment as the progress-photos note earlier in this document: private by
+        default, never entering any community feature, deletable via the Stage 1 data-export/
+        deletion work. Be conservative about how much raw note text round-trips into future
+        Coach prompts versus staying in the person's own history — the extracted structured
+        signals should drive Coach suggestions, not necessarily the raw note itself every time.
 - [ ] **Off-Schedule Workout Planner** — optional Coach-assisted mode for the existing "add
       activity" feature, for situations with different equipment/space than usual (business
       trip, holiday, hotel gym). An extension of the Coach's suggestion capability, not a
@@ -425,7 +486,11 @@ the thing that's actually causing friction in daily use.
       and is scoped in Stage 7 instead, since it isn't achievable well from a web page.
 - [ ] Exercise type logging — run, bike, swim, etc., with distance, duration, indoor/outdoor,
       temperature, and a calorie-burn estimate per entry
-- [ ] "How am I feeling" input (emotional + physical state) on the Today tab, feeding Coach context
+- [ ] "How am I feeling" input (emotional + physical state) on the Today tab, feeding Coach
+      context. **Possibly overlaps with Stage 5's Post-workout questionnaire** (added
+      2026-08-04) — that one is triggered specifically after logging a workout and writes to
+      `workout_feedback`; this one reads as a general daily check-in. Unclear if these should be
+      one feature or two until the missing "Addendum 2" context (see Stage 5) is resolved.
 - [ ] Gym equipment inventory — structured collapsible list instead of a free-text box (feeds
       the Stage 2 exercise-matching logic directly)
 - [ ] Medical section — qualitative only (active injuries, doctor-prescribed constraints,

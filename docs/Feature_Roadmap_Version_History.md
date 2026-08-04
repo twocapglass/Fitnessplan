@@ -5,6 +5,27 @@ history gets a new entry.
 
 ---
 
+## v1.11 — 2026-08-04
+
+Merged `Feature_Addendum_4.md` (voice/text enrichment for a post-workout questionnaire) and
+`Feature_Addendum_5.md` (generalizing that into a universal voice/text Coach input) into Stage 5.
+
+- **Gap flagged, not resolved**: both addenda extend a "post-workout questionnaire" and
+  `workout_feedback` table supposedly defined in a prior "Addendum 2" — that document was never
+  actually committed to this repo (third instance of the referenced-but-missing-source pattern
+  this project has hit, after `HANDOFF.md` and the competitive-landscape doc). The merged
+  roadmap entry is reconstructed from what Addendum 4 says about extending it, explicitly
+  flagged for Chris to confirm, and cross-referenced against Stage 6's existing "How am I
+  feeling" input in case the two turn out to be the same feature.
+- **Universal voice/text Coach input** (Stage 5) — a shared text/microphone component for
+  anywhere the Coach is invoked, first applied to recipe suggestions alongside the existing
+  dropdown filters (additive, not a replacement). Includes an explicit safety note: free text
+  never bypasses the hard-exclusion allergy/contraindication filters, regardless of input mode.
+- **Post-workout questionnaire + voice/text enrichment** (Stage 5) — on-device-only transcription
+  (never a cloud STT API, for cost and GDPR reasons), a small Haiku extraction pass into
+  `workout_feedback` (new `raw_note`/`note_source` columns), same privacy treatment as the
+  existing progress-photos note.
+
 ## v1.10 — 2026-08-04
 
 Started Stage 3 (Recipe System Core), mirroring Stage 2's approach exactly, plus a real live UX
