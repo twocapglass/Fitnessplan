@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.12** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.13** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -342,42 +342,58 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
       contraindicated exercises per the person's own injury data, soft-prefer liked
       equipment/space matches)
-- [ ] **Session timer** (added 2026-08-05, from `Feature_Addendum_2.md` — the actual missing
+- [~] **Session timer** (added 2026-08-05, from `Feature_Addendum_2.md` — the actual missing
       source for the two items merged below on 2026-08-04, found and merged same week; see
       [[cadence-handoff-gaps]]-style note in the version history). **Build this first** — it's
       the shared dependency the next two items, Off-Schedule Workout Planner below, and Stage
-      6's Couples Harmony Workouts interval harmonization all quietly assume exists. One
-      `workout_sessions` table, not a separate system per feature: `session_type`
+      6's Couples Harmony Workouts interval harmonization all quietly assume exists.
+      **Schema/backend done (2026-08-05)**, `sql/015_session_timer_and_assessments.sql`: one
+      `workout_sessions` table, not a separate system per feature — `session_type`
       ('training' | 'off_schedule' | 'couples_harmony' | 'assessment'), `linked_exercise_id` /
-      `linked_plan_block_id` (nullable), `mode` ('amrap' | 'for_time' | 'straight_sets' |
-      'timed_hold'), `target_duration_seconds`, `target_rounds`, `start_time`/`end_time`,
-      `completed_rounds`/`completed_reps`/`distance`/`result_value`. Start/pause/stop controls;
-      AMRAP mode counts down with a tap-to-increment round/rep counter, `for_time` mode is a
-      stopwatch, `straight_sets` mode gets optional rest timers between sets. Writes to
-      `workout_sessions` on completion so downstream features read tracked results, not
-      re-entered-afterward guesses.
-- [ ] **Standard onboarding fitness assessment, with repeat testing** (added 2026-08-05, from
+      `linked_plan_block_id` / `linked_assessment_definition_id` (all nullable — the last one is
+      a refinement over the addendum's literal shape, added because a completed assessment
+      needs to record *which* `assessment_definitions` row it tested, and neither of the other
+      two FKs can point there), `mode` ('amrap' | 'for_time' | 'straight_sets' | 'timed_hold'),
+      `target_duration_seconds`, `target_rounds`, `start_time`/`end_time`,
+      `completed_rounds`/`completed_reps`/`distance`/`result_value`. Always household-scoped
+      (`household_id not null`, unlike exercises/ingredients/recipes) since sessions are
+      personal activity logs, not a shared reference library. `window.SupaClient.
+      startWorkoutSession()`/`updateWorkoutSession()`/`fetchWorkoutSessions()` added.
+      **Timer widget UI not built** — start/pause/stop controls, the AMRAP countdown with
+      tap-to-increment counter, the `for_time` stopwatch, `straight_sets` rest timers — same
+      "needs the compiled-bundle pipeline, worth designing the UX first" deferral as the
+      Exercise/Recipe browsers.
+- [~] **Standard onboarding fitness assessment, with repeat testing** (added 2026-08-05, from
       `Feature_Addendum_2.md`) — a baseline fitness check (AMRAP, to-failure, max weight,
       distance, or timed-set style), repeated at intervals so progress is visible over time
-      instead of only inferred from the training log. `assessment_definitions` catalog (name,
-      protocol description, test_type, unit, equipment_required); a completed assessment is just
-      a `workout_sessions` row with `session_type = 'assessment'` linked to the definition it
-      tested — reuses the session timer above rather than parallel logging. Starter set: AMRAP
-      push-ups (60s), max plank hold, 1km run time, max kettlebell deadlift for 5 reps. Initial
-      test extends Stage 1's onboarding flow (natural first administration point); repeat-test
-      scheduling extends Rolling Plan Blocks below (re-test fits naturally at block boundaries,
-      not an arbitrary separate schedule); progress trend display belongs alongside Stage 6's
-      progress pictures and the Coach summary dashboard below — same kind of "trend over time"
-      content those already cover, kept legible (e.g. "1km time: 6:40 → 6:12 → 5:58"), not a
-      full analytics dashboard.
-- [ ] **Post-workout questionnaire** (added 2026-08-05, from `Feature_Addendum_2.md` — this
+      instead of only inferred from the training log. **Schema/seed done (2026-08-05)**, same
+      migration as the session timer: `assessment_definitions` catalog (name, protocol
+      description, test_type, unit, equipment_required — `household_id` nullable, same
+      system-seeded/global pattern as exercises/ingredients/recipes), seeded with the starter
+      set: AMRAP push-ups (60s, unit reps), max plank hold (to-failure, unit seconds), 1km run
+      time (timed, unit **seconds** — the fixed part is the distance, the tracked result is
+      time, corrected from a first-draft mistake of unit=km before applying), max kettlebell
+      deadlift for 5 reps (max_weight, unit kg). A completed assessment is just a
+      `workout_sessions` row with `session_type = 'assessment'` — reuses the session timer above
+      rather than parallel logging. `window.SupaClient.fetchAssessmentDefinitions()` added.
+      **Not built**: onboarding integration (initial test extends Stage 1's flow), repeat-test
+      scheduling (extends Rolling Plan Blocks below, at block boundaries), and the progress
+      trend view (alongside Stage 6's progress pictures and the Coach summary dashboard below)
+      — all need the timer widget above to exist first.
+- [~] **Post-workout questionnaire** (added 2026-08-05, from `Feature_Addendum_2.md` — this
       replaces the placeholder reconstruction merged 2026-08-04 before this document was found;
       see the version history for what changed). Optional prompt after a session ends: how it
       felt physically/emotionally, reps/sets/distance for objective modes. Depends on the
       session timer above specifically so the objective portion auto-fills from what was
-      already tracked live — the person only answers the subjective part. Writes to
-      `workout_feedback` (session_id FK to `workout_sessions`, perceived_effort 1–10 RPE-style,
-      physical_state, emotional_state, notes). **`physical_state`/`emotional_state` reuse the
+      already tracked live — the person only answers the subjective part. **Schema done
+      (2026-08-05)**: `workout_feedback` (session_id FK to `workout_sessions`, **unique** — one
+      feedback row per session, a constraint missed in the first pass of this migration and
+      added same-day in `sql/016_fix_workout_feedback_uniqueness.sql` once
+      `upsertWorkoutFeedback()`'s `onConflict` needed it to actually function — perceived_effort
+      1–10 RPE-style, physical_state, emotional_state, notes). `window.SupaClient.
+      upsertWorkoutFeedback()` added. **Not built**: the actual optional-prompt UI/flow — needs
+      the timer widget above to exist first (there's no "session that just ended" to prompt
+      about yet). **`physical_state`/`emotional_state` reuse the
       same scale as Stage 6's existing "How am I feeling" Today-tab input — one mood vocabulary
       used in two contexts (daily check-in, post-workout), not a second one invented** — this is
       the resolution to the overlap flagged when Addendum 4/5 were merged without this document.

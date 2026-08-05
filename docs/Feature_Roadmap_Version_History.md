@@ -5,6 +5,34 @@ history gets a new entry.
 
 ---
 
+## v1.13 — 2026-08-05
+
+Implemented Stage 5's session timer, mirroring the schema-first/UI-deferred pattern used for
+Stages 2 and 3.
+
+- **New tables** (`sql/015_session_timer_and_assessments.sql`): `workout_sessions` (always
+  household-scoped, unlike the shared-library tables), `assessment_definitions` (nullable
+  `household_id`, same system-seeded/global pattern as exercises/ingredients/recipes),
+  `workout_feedback`. Added `linked_assessment_definition_id` as a refinement over the
+  addendum's literal suggested shape, since a completed assessment needs to record which
+  `assessment_definitions` row it tested and neither of the addendum's two named FKs could
+  point there.
+- **Seeded** the 4 starter assessments the addendum names. Caught and fixed one inconsistency
+  before applying: "1km Run Time" is a *timed* test — the tracked result is time, so its unit
+  is `seconds`, not `km` (km is the fixed protocol parameter, not what's measured).
+- **Same-day fix** (`sql/016_fix_workout_feedback_uniqueness.sql`): `workout_feedback` needed a
+  unique constraint on `session_id` (one feedback row per session) for
+  `upsertWorkoutFeedback()`'s `onConflict` to work at all — missed in the first pass, caught
+  before it could fail at runtime rather than after.
+- Added `window.SupaClient.startWorkoutSession()` / `updateWorkoutSession()` /
+  `fetchWorkoutSessions()` / `fetchAssessmentDefinitions()` / `upsertWorkoutFeedback()`.
+- **Deferred, consistent with the Exercise/Recipe browsers**: the actual timer widget UI
+  (start/pause/stop, AMRAP countdown, stopwatch, rest timers), onboarding integration for the
+  fitness assessment, and the post-workout questionnaire's prompt flow — all need either the
+  compiled-bundle pipeline or the timer widget to exist first.
+- Verified: JS syntax check, clean headless boot (zero console errors), live query confirming
+  all 4 assessments seeded correctly.
+
 ## v1.12 — 2026-08-05
 
 The missing "Addendum 2" surfaced — `docs/Feature_Addendum_2.md` — and it turned out to matter:

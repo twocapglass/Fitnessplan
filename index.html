@@ -522,6 +522,33 @@ document.addEventListener('DOMContentLoaded', async function() {
       return supa.from('recipes').select('*, recipe_ingredients(id, quantity, display_order, notes, ingredients(name, default_unit, calories_per_unit))').order('meal_slot').order('title')
         .then(function (r) { if (r.error) throw r.error; return r.data; });
     },
+    // ---- Session timer + fitness assessments (Feature_Roadmap.md Stage 5) ----
+    fetchAssessmentDefinitions: function () {
+      return supa.from('assessment_definitions').select('*').order('name')
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    // Creates a workout_sessions row and returns it (with its id) so the
+    // caller can track live progress, then call updateWorkoutSession to
+    // patch in results as the session runs and again on completion.
+    startWorkoutSession: function (householdId, personKey, fields) {
+      const row = Object.assign({ household_id: householdId, person_key: personKey, start_time: new Date().toISOString() }, fields);
+      return supa.from('workout_sessions').insert(row).select().single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    updateWorkoutSession: function (sessionId, fields) {
+      const row = Object.assign({ updated_at: new Date().toISOString() }, fields);
+      return supa.from('workout_sessions').update(row).eq('id', sessionId).select().single()
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    fetchWorkoutSessions: function (householdId, personKey) {
+      return supa.from('workout_sessions').select('*, workout_feedback(*)').eq('household_id', householdId).eq('person_key', personKey).order('start_time', { ascending: false })
+        .then(function (r) { if (r.error) throw r.error; return r.data; });
+    },
+    upsertWorkoutFeedback: function (sessionId, fields) {
+      const row = Object.assign({ session_id: sessionId }, fields);
+      return supa.from('workout_feedback').upsert(row, { onConflict: 'session_id' })
+        .then(function (r) { if (r.error) throw r.error; });
+    },
     // Edge Function call, via the SDK's functions.invoke rather than raw fetch --
     // the ANTHROPIC_API_KEY still never reaches the client either way.
     callCoach: function (system, prompt, maxTokens) {
