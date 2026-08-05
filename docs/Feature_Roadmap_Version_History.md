@@ -5,6 +5,30 @@ history gets a new entry.
 
 ---
 
+## v1.12 — 2026-08-05
+
+The missing "Addendum 2" surfaced — `docs/Feature_Addendum_2.md` — and it turned out to matter:
+Chris expected it wouldn't add anything new, but it introduced two genuinely new Stage 5 items
+that v1.11's reconstruction hadn't captured, plus corrected/resolved the placeholder from that
+reconstruction.
+
+- **New: Session timer** — one `workout_sessions` table (not a per-feature timer), covering
+  AMRAP/for-time/straight-sets/timed-hold modes. Explicitly the shared dependency for the next
+  item, Off-Schedule Workout Planner, and Stage 6's Couples Harmony Workouts interval
+  harmonization — moved to build *before* all three in reading order.
+- **New: Standard onboarding fitness assessment, with repeat testing** — `assessment_definitions`
+  catalog, reuses the session timer rather than parallel logging, initial test ties to Stage 1
+  onboarding, repeat-test scheduling ties to Rolling Plan Blocks, progress display ties to the
+  Coach dashboard and Stage 6 progress pictures (all three cross-referenced from their existing
+  bullets).
+- **Corrected: Post-workout questionnaire** — replaces the placeholder reconstruction merged in
+  v1.11. Real schema: `workout_feedback` (session_id FK to `workout_sessions`, perceived_effort
+  1–10 RPE, physical_state, emotional_state, notes). Resolves the overlap flagged in v1.11:
+  Stage 6's "How am I feeling" input is a **distinct** general daily check-in that intentionally
+  **shares one mood vocabulary** with this workout-specific one, not the same feature and not two
+  independently-invented scales.
+- Off-Schedule Workout Planner's dependency list updated to include the session timer.
+
 ## v1.11 — 2026-08-04
 
 Merged `Feature_Addendum_4.md` (voice/text enrichment for a post-workout questionnaire) and

@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.11** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.12** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -342,16 +342,82 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
       contraindicated exercises per the person's own injury data, soft-prefer liked
       equipment/space matches)
+- [ ] **Session timer** (added 2026-08-05, from `Feature_Addendum_2.md` — the actual missing
+      source for the two items merged below on 2026-08-04, found and merged same week; see
+      [[cadence-handoff-gaps]]-style note in the version history). **Build this first** — it's
+      the shared dependency the next two items, Off-Schedule Workout Planner below, and Stage
+      6's Couples Harmony Workouts interval harmonization all quietly assume exists. One
+      `workout_sessions` table, not a separate system per feature: `session_type`
+      ('training' | 'off_schedule' | 'couples_harmony' | 'assessment'), `linked_exercise_id` /
+      `linked_plan_block_id` (nullable), `mode` ('amrap' | 'for_time' | 'straight_sets' |
+      'timed_hold'), `target_duration_seconds`, `target_rounds`, `start_time`/`end_time`,
+      `completed_rounds`/`completed_reps`/`distance`/`result_value`. Start/pause/stop controls;
+      AMRAP mode counts down with a tap-to-increment round/rep counter, `for_time` mode is a
+      stopwatch, `straight_sets` mode gets optional rest timers between sets. Writes to
+      `workout_sessions` on completion so downstream features read tracked results, not
+      re-entered-afterward guesses.
+- [ ] **Standard onboarding fitness assessment, with repeat testing** (added 2026-08-05, from
+      `Feature_Addendum_2.md`) — a baseline fitness check (AMRAP, to-failure, max weight,
+      distance, or timed-set style), repeated at intervals so progress is visible over time
+      instead of only inferred from the training log. `assessment_definitions` catalog (name,
+      protocol description, test_type, unit, equipment_required); a completed assessment is just
+      a `workout_sessions` row with `session_type = 'assessment'` linked to the definition it
+      tested — reuses the session timer above rather than parallel logging. Starter set: AMRAP
+      push-ups (60s), max plank hold, 1km run time, max kettlebell deadlift for 5 reps. Initial
+      test extends Stage 1's onboarding flow (natural first administration point); repeat-test
+      scheduling extends Rolling Plan Blocks below (re-test fits naturally at block boundaries,
+      not an arbitrary separate schedule); progress trend display belongs alongside Stage 6's
+      progress pictures and the Coach summary dashboard below — same kind of "trend over time"
+      content those already cover, kept legible (e.g. "1km time: 6:40 → 6:12 → 5:58"), not a
+      full analytics dashboard.
+- [ ] **Post-workout questionnaire** (added 2026-08-05, from `Feature_Addendum_2.md` — this
+      replaces the placeholder reconstruction merged 2026-08-04 before this document was found;
+      see the version history for what changed). Optional prompt after a session ends: how it
+      felt physically/emotionally, reps/sets/distance for objective modes. Depends on the
+      session timer above specifically so the objective portion auto-fills from what was
+      already tracked live — the person only answers the subjective part. Writes to
+      `workout_feedback` (session_id FK to `workout_sessions`, perceived_effort 1–10 RPE-style,
+      physical_state, emotional_state, notes). **`physical_state`/`emotional_state` reuse the
+      same scale as Stage 6's existing "How am I feeling" Today-tab input — one mood vocabulary
+      used in two contexts (daily check-in, post-workout), not a second one invented** — this is
+      the resolution to the overlap flagged when Addendum 4/5 were merged without this document.
+      Genuinely optional/skippable — forcing it after every session is exactly what turns into
+      an ignored nag screen. Perceived effort (RPE) is worth including even though early drafts
+      didn't ask for it explicitly — it's the single most useful number for Rolling Plan Blocks'
+      progression logic (hold/increase/back off) and it's one tap, not a burden. Pairs directly
+      with the existing `content_feedback` idea below — a session that felt terrible is exactly
+      the kind of signal that should influence what the Coach suggests next, the same way a
+      disliked recipe does.
+  - [ ] **Voice/text enrichment** (from `Feature_Addendum_4.md`) — on top of the fast sliders/
+        icons default (done in under 10 seconds), an optional "want to tell your coach more?"
+        step lets someone type or speak a free-text note instead of/alongside the sliders —
+        captures nuance sliders can't ("lower back was fine warming up, only bothered me on the
+        last few reps").
+  - [ ] **Transcription: on-device only, never a cloud speech-to-text API** — Apple's Speech
+        framework / Android's SpeechRecognizer. Free, and the audio never leaves the device (a
+        cloud STT service would be a third-party subprocessor needing privacy-policy/DPA
+        disclosure — avoided entirely by staying on-device, which matters given this app's GDPR
+        posture, see `Brand_Identity_Marketing.md` §5).
+  - [ ] Extraction: a small Claude Haiku call on the resulting text only (never the audio),
+        pulling structured signals (pain location, mood shift, a notable quote) into two new
+        `workout_feedback` columns beyond the ones above: `raw_note` (text) and `note_source`
+        ('voice'|'text'). Token cost is negligible (roughly $0.001–0.002 per note) — not a real
+        constraint on how often this gets offered.
+  - [ ] Same privacy treatment as the progress-photos note earlier in this document: private by
+        default, never entering any community feature, deletable via the Stage 1 data-export/
+        deletion work. Be conservative about how much raw note text round-trips into future
+        Coach prompts versus staying in the person's own history — the extracted structured
+        signals should drive Coach suggestions, not necessarily the raw note itself every time.
 - [ ] **Universal voice/text Coach input** (added 2026-08-04, from `Feature_Addendum_5.md`) — a
       shared text-plus-microphone component, usable anywhere the Coach can be asked something
       (recipe suggestions, workout suggestions, general Coach questions, and the post-workout
-      note below), rather than each feature building its own bespoke input. First concrete
+      note above), rather than each feature building its own bespoke input. First concrete
       application: **recipe suggestions** — alongside the existing dropdown filters (cuisine,
       allergy-safe, kid-safe, prep time), add free text/voice so someone can just say "something
       quick with chicken that isn't spicy." Keep the dropdowns; this is additive, not a
       replacement — structured filters are faster for a narrow, well-defined ask, natural
       language is better for something harder to express as checkboxes. Reuses the post-workout
-      note's on-device transcription pipeline below directly — no separate transcription
+      note's on-device transcription pipeline above directly — no separate transcription
       infrastructure. **Screen-scoped, not a general chat-anywhere box, at least initially** —
       routing on *where* the input was opened (Recipe Browser vs. workout suggestion vs.
       general) is simpler than full intent classification and gets most of the value; a general
@@ -363,51 +429,19 @@ list, portioned for both of you" without manual recalculation.
         turns a free-text request into an actual lookup, not left for the model to catch
         case-by-case in conversation. Same non-negotiable-constraint principle as the safety
         note at the end of this document, applied to a new input surface.
-  - [ ] Cost profile differs from the post-workout note's tiny extraction calls below — a
+  - [ ] Cost profile differs from the post-workout note's tiny extraction calls above — a
         natural-language recipe/workout suggestion is a full generation task (existing Haiku/
         Sonnet "complex task" routing in `Brand_Identity_Marketing.md`), not a new cost category.
         What changes is invocation *frequency*: lowering the friction to ask likely increases
         how often the Coach gets used at all — worth watching against the existing cost model
         as this rolls out, not assuming it's cost-neutral just because per-call pricing hasn't
         changed.
-- [ ] **Post-workout questionnaire + voice/text enrichment** (added 2026-08-04, from
-      `Feature_Addendum_4.md`). **Gap worth flagging: the base questionnaire this extends was
-      described as already decided in a prior "Addendum 2," but that document was never
-      actually committed to this repo** — same referenced-but-missing-source situation as
-      HANDOFF.md and the competitive-landscape doc earlier in this project. The description
-      below is reconstructed entirely from what `Feature_Addendum_4.md` says about extending it
-      (a fast sliders/icons check-in after logging a workout, writing to a `workout_feedback`
-      table), not from an original spec — **please confirm this matches what you actually
-      intended** before it gets built. Also worth reconciling against Stage 6's existing "How am
-      I feeling" input below — unclear whether these are the same feature or two distinct ones
-      (general daily check-in vs. workout-specific).
-  - [ ] Fast default stays sliders/icons, done in under 10 seconds. On top of that, an optional
-        "want to tell your coach more?" step lets someone type or speak a free-text note instead
-        of/alongside the sliders — structured signal stays the fast default; free text adds
-        nuance sliders can't ("lower back was fine warming up, only bothered me on the last few
-        reps").
-  - [ ] **Transcription: on-device only, never a cloud speech-to-text API** — Apple's Speech
-        framework / Android's SpeechRecognizer. Two independent reasons converge on this: it's
-        free, and the audio never leaves the device (a cloud STT service would be a third-party
-        subprocessor needing privacy-policy/DPA disclosure — avoided entirely by staying
-        on-device, which matters given this app's GDPR posture, see `Brand_Identity_Marketing.md`
-        §5).
-  - [ ] Extraction: a small Claude Haiku call on the resulting text only (never the audio),
-        pulling structured signals (pain location, mood shift, a notable quote) into
-        `workout_feedback` fields — `raw_note` (text) and `note_source` ('voice'|'text') are the
-        two new columns this needs on top of whatever Addendum 2 already defined. Token cost is
-        negligible (roughly $0.001–0.002 per note) — not a real constraint on how often this
-        gets offered.
-  - [ ] Same privacy treatment as the progress-photos note earlier in this document: private by
-        default, never entering any community feature, deletable via the Stage 1 data-export/
-        deletion work. Be conservative about how much raw note text round-trips into future
-        Coach prompts versus staying in the person's own history — the extracted structured
-        signals should drive Coach suggestions, not necessarily the raw note itself every time.
 - [ ] **Off-Schedule Workout Planner** — optional Coach-assisted mode for the existing "add
       activity" feature, for situations with different equipment/space than usual (business
       trip, holiday, hotel gym). An extension of the Coach's suggestion capability, not a
-      separate system — depends on both the Stage 2 exercise library and the Coach suggestion
-      logic above, so it can't be built before either exists.
+      separate system — depends on the session timer above (ad hoc sessions need timing too),
+      the Stage 2 exercise library, and the Coach suggestion logic above, so it can't be built
+      before any of those exist.
   - [ ] Ad hoc equipment/space input, reusing the same equipment/space vocabulary as onboarding
         (Stage 1) and the exercise library (Stage 2), entered per-session rather than as a
         standing profile
@@ -427,12 +461,17 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Rolling plan blocks — once a 12-week `plan_blocks` block finishes, the Coach reviews
       adherence, progression, and exercise-library feedback, then generates the next block
       (referencing exercise IDs, per Stage 2) with progressed loads automatically instead of
-      needing a manual rebuild
+      needing a manual rebuild. **Fitness assessment re-testing (above) hooks in here** — a new
+      block should automatically prompt a re-test at the boundary, rather than the person having
+      to remember on a separate schedule.
 - [ ] Monthly survey / plan check-in — Coach reviews logged data and asks targeted questions
       before proposing training plan changes
 - [ ] Weekly review note — short auto-generated Sunday summary, written and kept like a
       coach's note rather than just a stats readout
-- [ ] Coach monthly/yearly summary dashboard (nutrition + exercise adherence overview)
+- [ ] Coach monthly/yearly summary dashboard (nutrition + exercise adherence overview). Fitness
+      assessment trend display (above) belongs alongside this and Stage 6's progress pictures —
+      same kind of "progress over time" content, kept legible at a glance rather than a full
+      analytics view.
 
 **Exit criterion:** the Coach's third suggestion — recipe or exercise — for a household is
 visibly better targeted than its first, without either of you manually re-explaining preferences.
@@ -487,10 +526,11 @@ the thing that's actually causing friction in daily use.
 - [ ] Exercise type logging — run, bike, swim, etc., with distance, duration, indoor/outdoor,
       temperature, and a calorie-burn estimate per entry
 - [ ] "How am I feeling" input (emotional + physical state) on the Today tab, feeding Coach
-      context. **Possibly overlaps with Stage 5's Post-workout questionnaire** (added
-      2026-08-04) — that one is triggered specifically after logging a workout and writes to
-      `workout_feedback`; this one reads as a general daily check-in. Unclear if these should be
-      one feature or two until the missing "Addendum 2" context (see Stage 5) is resolved.
+      context. **Resolved 2026-08-05** (`Feature_Addendum_2.md` recovered — see Stage 5): this
+      is a distinct, general daily check-in, not the same feature as Stage 5's post-workout
+      questionnaire — but the two intentionally **share one mood/physical-state vocabulary**,
+      used in two different contexts (daily check-in here, post-workout there), rather than
+      each inventing its own scale.
 - [ ] Gym equipment inventory — structured collapsible list instead of a free-text box (feeds
       the Stage 2 exercise-matching logic directly)
 - [ ] Medical section — qualitative only (active injuries, doctor-prescribed constraints,
@@ -508,7 +548,8 @@ the thing that's actually causing friction in daily use.
         available equipment; if gear is limited (e.g. one kettlebell), alternates station
         intervals so both partners train at once without fighting over equipment
   - [ ] Interval harmonization — shared timed work/rest blocks regardless of each partner's
-        weight/intensity
+        weight/intensity. **Powered by Stage 5's session timer** (added 2026-08-05) — this is
+        that same timer shared between two people's screens, not separate infrastructure.
   - [ ] **Per-partner exercise variants within the same session** (added 2026-08-04, from
         `couples_fitness_wellness_app_landscape.md` §8.1 — "shared but personalised training"
         is flagged there as the single biggest unresolved gap across every competitor reviewed:
