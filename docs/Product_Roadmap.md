@@ -118,7 +118,7 @@ you to manually edit their plan.
 |---|---|---|
 | 2.1 | React Native (Expo) port | Only start once Phase 0/1 are stable — don't port a moving target. `src/plan-engine.js` and the `window.SupaClient` data-access API (`fetchTicks`/`upsertTick`/`fetchEntries`/`upsertEntries`/`fetchPlanBlocks`/`callCoach`) were built specifically to port unchanged — see `Technical_Architecture.md` §5 |
 | 2.2 | Apple HealthKit + Strava OAuth | Replaces any custom activity tracking — deliberately not building GPS |
-| 2.3 | RevenueCat subscriptions | Freemium + household tier, per Notes 4/5 financials |
+| 2.3 | RevenueCat subscriptions | Free tier + single paid tier (couples bundle discount, no premium/power-user tier) — see `Monetization_Model_Addendum.md`, which supersedes the old Notes 4/5 financials. Cost side (Supabase/Vercel/EAS/RevenueCat fee thresholds) now detailed in `Cost_Model_Addendum.md` |
 | 2.4 | Push notifications (native) | Morning check-in, dinner prep reminder, evening coach nudge |
 | 2.5 | FaceID/TouchID (`expo-local-authentication`) | Low effort, meaningful trust signal for health data |
 | 2.6 | Photo food logging | Proxy already exists (Coach edge function) — vision input is a small increment |
@@ -141,6 +141,11 @@ Pull from Notes 1/2/3/5, roughly in order of expected impact per engineering hou
 9. Community recipes
 10. Multi-model routing (Gemini/OpenAI) — **explicitly deprioritized**, see feedback
 
+> **2026-08-09 resolved:** `AI_Model_Strategy_Addendum.md`'s provider-agnostic abstraction
+> layer (the interface, not multi-provider routing itself) is **not** being pulled forward
+> ahead of this item — per Chris, it gets built at whatever point the dev roadmap naturally
+> reaches it, same sequencing discipline as everything else here. No special-casing.
+
 **Cut, not deferred** (per Notes 2's own risk assessment, which is correct):
 - Medical lab upload/OCR (cholesterol, blood pressure) — App Store Guideline 1.4.1 risk
 - Custom GPS/map tracking — Apple Health/Strava already do this
@@ -157,7 +162,15 @@ The smallest version worth shipping publicly:
   minus anything on the cut list
 - Legal minimum (0.4)
 - Native wrapper via Expo (2.1) with Apple Health read access (2.2)
-- Subscription paywall (2.3) — free tier capped at, e.g., one active plan, Pro tier for
-  the Coach and multi-household features
+- Subscription paywall (2.3) — free tier (scope TBD, see note) vs. **one paid tier that
+  includes everything** — Coach, multi-household, all features. No feature gating above the
+  single paid tier.
+
+> **2026-08-09 resolved:** per Chris, there is exactly one paid tier and it is all-inclusive —
+> "Pro tier for the Coach and multi-household features" above is stale language implying a
+> second, higher tier, and has been corrected. The free tier's exact scope/cap (was: "e.g. one
+> active plan") is deliberately **left open** — Chris wants real beta feedback on where the
+> free/paid line should sit before locking a mechanism in. Revisit once beta usage data exists;
+> track in `Monetization_Model_Addendum.md`'s open questions, not as a decision to make now.
 
 Everything in Phase 3 ships post-launch based on real usage data, not before.

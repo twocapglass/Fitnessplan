@@ -18,10 +18,59 @@ marketing, or review sentiment — this fills that gap.
 | **Strive** | Steps/distance/calories competitive challenge app, used informally by some couples | The "pure competition" alternative to Sweatmates' cooperative-with-stakes model — relevant as a contrast case for motivation-mode design (see §4). |
 | **Optimity** | Broader wellness app with community challenges, quizzes, and prizes | Different monetization model — insurer/employer-backed rewards rather than subscription. Sometimes used informally by couples for challenges. Not a direct threat, but a reminder that rewards-based monetization is a viable alternate path if subscription conversion underperforms. |
 | **Workout Cool** | Free, open-source workout tracker | The zero-cost floor of the category. Not couple-specific and not a real competitive threat, but establishes that "just track my workouts" has a free option — differentiation has to be real, not just presence. |
+| **Nutrola** *(added 2026-08-09, see §1a)* | AI calorie counter/nutrition tracker, 2M+ users, general audience but with an explicit couples angle | **Not couple-*specific*, but has a couples feature that lands closer to this project's Portion Splitter than anything else reviewed** — see §1a for why this one needed its own section rather than a table row. |
 
-None of these change the core market-gap conclusion in the original document. They reinforce
-it: every couple-specific entrant so far is either thin on product (accountability-only) or
-thin on distribution (feature-rich but barely downloaded).
+None of these change the core market-gap conclusion in the original document for the app as a
+whole. They reinforce it: every couple-specific entrant so far is either thin on product
+(accountability-only) or thin on distribution (feature-rich but barely downloaded). **Nutrola
+is the one exception worth real attention — not because it's couple-specific (it isn't), but
+because one of its general-audience features is a closer match to the Portion Splitter hero
+feature than any couple-specific app in this document. See §1a.**
+
+### 1a. Nutrola — closest competitor found to the Portion Splitter, not couple-specific overall
+
+Verified 2026-08-09 via live app-store/product research (not in the original
+`couples_fitness_wellness_app_landscape.md` or the rest of this addendum until now):
+[Nutrola on the App Store](https://apps.apple.com/us/app/nutrola-nutrition-tracker/id6752298588),
+[Nutrola on Google Play](https://play.google.com/store/apps/details?id=app.nutrola&hl=en_US),
+[Nutrola's own "best calorie trackers for couples" post](https://nutrola.app/en/blog/8-best-calorie-trackers-for-couples-2026)
+(self-serving as a source, but confirms the feature set independently observable in the store
+listings).
+
+**What it does:** Nutrola is a general-audience AI nutrition tracker (2M+ users, not couples-
+specific), but it ships a shared-recipe portion feature: paste a recipe URL, Nutrola generates
+a full nutritional breakdown, then each partner logs their own share of the pot (e.g. "he takes
+40%, she takes 30%, leftovers go in the fridge") against their own log. It also has AI photo
+recognition so each partner can photograph their own plate and get individualized logging
+without manually estimating the split. Free tier has the full food database; premium is
+$7.99/mo or $59.99/yr.
+
+**Why this matters — a real correction, not just an addition:** §4 below (and the original
+`couples_fitness_wellness_app_landscape.md`) concludes "nothing does per-partner macro-correct
+portion splitting from one shared recipe." That conclusion needs qualifying, not retracting:
+Nutrola *does* split a shared recipe's macros per partner. The gap that survives this
+correction is narrower but still real:
+
+- **Reactive vs. prescriptive:** Nutrola logs what you *say* you took from the pot after the
+  fact (a percentage you estimate, or a photo of your plate). This project's Portion Splitter
+  is meant to work the other way — compute the correct split *before* cooking, from each
+  person's actual macro targets, so the two portions are prescribed, not self-estimated.
+- **Standalone tracker vs. integrated coach:** Nutrola has no exercise/workout side at all —
+  it's nutrition-only. It doesn't touch individualized training plans, doesn't adapt to
+  equipment/injuries, and has no coaching loop. The "dual coaching, one shared daily habit"
+  claim (fitness *and* nutrition, personalized to both training and diet) still appears to
+  hold against Nutrola specifically, and against everything else reviewed.
+- **Not couples-first as a product:** Nutrola's couples angle is one feature bolted onto a
+  general tracker (their own blog post frames it as "best for couples," not "built for
+  couples") — closer to Fitreat Couple's "attempted the same scope, thin execution" pattern
+  than to a purpose-built household product.
+
+**Practical takeaway:** the Portion Splitter's differentiation claim should now rest on
+*prescriptive, macro-target-driven* splitting integrated with a training plan — not on "nobody
+else lets two people log one recipe," which Nutrola already does at real scale (2M+ users).
+Worth a firsthand trial of Nutrola's recipe-import flow before Stage 4 build starts, to confirm
+this reactive/prescriptive distinction actually differentiates in practice and isn't just a
+framing difference.
 
 ---
 
@@ -94,12 +143,17 @@ worth treating as a genuine asset, not just an origin story detail:
 
 **On the core product gap:** the original document's own conclusion — that no reviewed app
 combines couple-specific adaptive workouts, individual exercise variations within a shared
-session, shared nutrition with per-partner portions, and joint progress tracking — holds up
-under this deeper look. If anything it's reinforced: FitWithLove/Fitlove record separate
+session, shared nutrition with per-partner portions, and joint progress tracking — mostly
+holds up under this deeper look, with one correction. FitWithLove/Fitlove record separate
 stats per partner but don't adapt exercise variations within a session; nothing reviewed has
 anything resembling the Coach adaptive-learning loop already planned for this project
-(`content_feedback`, rolling plan blocks); nothing does per-partner macro-correct portion
-splitting from one shared recipe.
+(`content_feedback`, rolling plan blocks). **Correction (2026-08-09, see §1a):** "nothing does
+per-partner macro-correct portion splitting from one shared recipe" is no longer accurate as
+stated — Nutrola (general nutrition tracker, 2M+ users, not couple-specific) already does this
+at scale, reactively (partners log their own share after the fact). The narrower, still-true
+claim is that nothing combines *prescriptive* macro-target-driven portion splitting with an
+integrated training-plan coaching loop — that combination remains unmatched, but the portion-
+splitting piece alone is not the differentiator it was believed to be.
 
 **On motivation design, specifically:** the original document's own §8.6 caution — that
 competition/stakes mechanics can create relationship tension — is worth taking seriously

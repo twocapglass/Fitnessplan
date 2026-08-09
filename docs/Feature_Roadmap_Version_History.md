@@ -5,6 +5,93 @@ history gets a new entry.
 
 ---
 
+## v1.15 — 2026-08-09
+
+Chris resolved all 7 discrepancies flagged in v1.14's addendum-integration pass. Decisions
+applied across `Product_Roadmap.md`, `Feature_Roadmap.md`, `Brand_Identity_Marketing.md`,
+`Monetization_Model_Addendum.md`, `Cost_Model_Addendum.md`, `AI_Model_Strategy_Addendum.md`,
+and `Competitive_Landscape_Addendum.md`:
+
+1. **Pricing:** default to the new €4–7/mo (or couples bundle) pricing everywhere; old $12/mo
+   flat assumption in `Brand_Identity_Marketing.md` §4 updated in place (not just flagged).
+2. **Tier structure:** exactly one paid tier, all-inclusive — Coach, multi-household, every
+   feature. No feature gating above it, ever. "Pro tier for the Coach and multi-household
+   features" language in `Product_Roadmap.md` §8 corrected; confirmed, not to re-litigate.
+3. **Free-tier scope:** deliberately left **open** — needs real beta feedback before a cap
+   mechanism is chosen. Not a gap to fill now; tracked as the top open item in
+   `Monetization_Model_Addendum.md`.
+4. **AI model tiering:** confirmed two goals, not one — cost optimization *and* provider-outage
+   resilience (failover within a tier). Added a concrete open item to
+   `AI_Model_Strategy_Addendum.md` for beta-testing Chris's hypothesis that Sonnet-class models
+   may be sufficient for every task, including current Tier 3 candidates — needs parallel/A/B
+   comparison against flagship models with a "good enough" bar defined up front, not a guess.
+5. **Multi-model abstraction layer:** not being pulled forward — slots in wherever the dev
+   roadmap naturally reaches it, same sequencing discipline as everything else. Resolved the
+   "jump the queue" concern from v1.14.
+6. **Nutrola verified and written up** (`Competitive_Landscape_Addendum.md` new §1a): real app,
+   2M+ users, does reactive per-partner portion-splitting from a shared recipe via URL import +
+   photo recognition. **This is a genuine correction, not just an addition** — the doc's
+   "nothing does per-partner macro-correct portion splitting from one shared recipe" claim (§4)
+   no longer holds as stated; narrowed to "nothing combines *prescriptive*, macro-target-driven
+   splitting with an integrated training-plan coaching loop." Cross-referenced into
+   `Feature_Roadmap.md` Stage 4's Portion Splitter item as a differentiation check before that
+   stage's build starts. Also verified and properly sourced the Adapty SOIS 2026 ($1.21 install
+   LTV, confirmed) and RevenueCat SOSA 2026 (payer LTV $16.44 median — a different metric,
+   previously conflated with Adapty's number) benchmarks in `Monetization_Model_Addendum.md`,
+   with links.
+7. **Currency:** all of this project's own cost/pricing figures converted to EUR at €1 ≈ $1.156
+   (2026-08-09 spot rate) — `Cost_Model_Addendum.md`, `Brand_Identity_Marketing.md` §4,
+   `AI_Model_Strategy_Addendum.md`'s pricing table, and the Stage 5 post-workout-note cost
+   estimate in `Feature_Roadmap.md`. Deliberately left in USD: Apple's Small Business Program
+   threshold ($1M/year, a vendor-defined eligibility unit) and the Adapty/RevenueCat benchmark
+   figures (direct citations of external report data, not our own costs).
+
+No Stage 0–8 checkbox changed — this was a monetization/cost-strategy resolution pass, not
+feature work.
+
+## v1.14 — 2026-08-09
+
+Integrated 4 new addenda Chris dropped in (`AI_Guardrails_Spend_Control_Addendum.md`,
+`AI_Model_Strategy_Addendum.md`, `Cost_Model_Addendum.md`, `Monetization_Model_Addendum.md`),
+moved into `docs/` from a staging folder. Chain: Monetization → Cost → AI Model Strategy → AI
+Guardrails, each explicitly a companion/addition to the previous.
+
+- Updated the Universal voice/text Coach input item (Stage 5) to point at the new 3-tier
+  `AI_Model_Strategy_Addendum.md` instead of the old binary Haiku/Sonnet framing in
+  `Brand_Identity_Marketing.md`, and flagged it as subject to the new scope-check layer
+  (`AI_Guardrails_Spend_Control_Addendum.md` names free-text Coach input as one of its two
+  target surfaces).
+- Flagged (not resolved) the multi-model-routing tension in the Unscheduled section: this repo
+  deprioritizes multi-provider AI routing, while the new AI Model Strategy addendum recommends
+  building a provider-agnostic abstraction layer now.
+- Did **not** touch Stage 0–8 checklist items themselves — none of the 4 new docs describe
+  buildable features, they're monetization/cost/model-strategy addenda, so no `[ ]`/`[x]`
+  changed.
+- Companion edits in `Product_Roadmap.md` (§6/§7/§8) and `Brand_Identity_Marketing.md` (§4
+  cost model, §5 risk table) — see those files' own inline reconciliation notes.
+- **Discrepancies surfaced, left for Chris to resolve** (not silently reconciled):
+  1. Price point conflict: existing $12/mo flat assumption vs. new €4–7/mo-per-person-or-bundle
+     proposal — different currency and number.
+  2. "No premium/power-user tier" (new) vs. existing "Pro tier for the Coach and multi-household
+     features" MVP-scope language (`Product_Roadmap.md` §8) — may just be terminology, needs
+     confirming.
+  3. Free-tier cap mechanism: existing docs name a concrete mechanism ("capped at one active
+     plan"); the new Monetization addendum only describes the cap behaviorally, no mechanism
+     named.
+  4. AI cost figures ($111/mo at 1,000 MAU in `Brand_Identity_Marketing.md`) assume a binary
+     Haiku/Sonnet split; the new 3-tier model strategy makes that figure stale pending a
+     real per-interaction token estimate (open in both old and new docs).
+  5. Multi-model routing: "deliberately deprioritized" (existing) vs. "build the
+     provider-agnostic abstraction layer now" (new) — narrower ask than un-deprioritizing, but
+     worth an explicit confirmation it's not meant to jump the queue.
+  6. New Monetization addendum's competitive claims (Nutrola as closest adjacent; Adapty
+     SOIS 2026 / RevenueCat SOSA 2026 industry LTV benchmarks) are unsourced, unlike
+     `Competitive_Landscape_Addendum.md`'s `<cite>`-tagged claims, and Nutrola doesn't appear
+     in that doc at all — worth the same citation rigor before being treated as load-bearing.
+  7. Internal unit inconsistency between the two new docs themselves: Monetization addendum
+     prices in EUR, Cost Model addendum prices in USD throughout — likely fine (different cost
+     categories) but worth a conscious check, not an assumption.
+
 ## v1.13 — 2026-08-05
 
 Implemented Stage 5's session timer, mirroring the schema-first/UI-deferred pattern used for

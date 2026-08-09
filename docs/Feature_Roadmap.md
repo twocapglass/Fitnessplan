@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.13** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.15** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -322,7 +322,13 @@ Coach — the database stands alone as a feature.
       (Chris / Martina), using the household's individual profiles from Stage 1. Alongside
       Stage 6's Couples Harmony Workouts, this is one of two hero features — both exist to make
       the app's core purpose visible: unifying and aligning exercise and nutrition *for a
-      couple*, not just tracking one person at a time.
+      couple*, not just tracking one person at a time. **Differentiation check (2026-08-09):**
+      Nutrola (general nutrition tracker, 2M+ users) already does reactive per-partner
+      portion-splitting from a shared recipe — see `Competitive_Landscape_Addendum.md` §1a.
+      This feature's differentiation needs to rest on being *prescriptive* (computed from each
+      person's macro targets before cooking) and integrated with the training-plan coaching
+      loop, not on the shared-recipe-split concept alone — worth confirming against a firsthand
+      trial of Nutrola before this stage's build starts.
 - [ ] Pantry Clearer — select 3–4 leftover ingredients, AI generates a macro-accurate recipe
       that respects the household's allergy/cuisine profile, integrates into the weekly plan
 
@@ -417,7 +423,8 @@ list, portioned for both of you" without manual recalculation.
   - [ ] Extraction: a small Claude Haiku call on the resulting text only (never the audio),
         pulling structured signals (pain location, mood shift, a notable quote) into two new
         `workout_feedback` columns beyond the ones above: `raw_note` (text) and `note_source`
-        ('voice'|'text'). Token cost is negligible (roughly $0.001–0.002 per note) — not a real
+        ('voice'|'text'). Token cost is negligible (roughly €0.0009–0.0017 per note, converted
+        at the €1 ≈ $1.156 rate used throughout `Cost_Model_Addendum.md`) — not a real
         constraint on how often this gets offered.
   - [ ] Same privacy treatment as the progress-photos note earlier in this document: private by
         default, never entering any community feature, deletable via the Stage 1 data-export/
@@ -446,12 +453,15 @@ list, portioned for both of you" without manual recalculation.
         case-by-case in conversation. Same non-negotiable-constraint principle as the safety
         note at the end of this document, applied to a new input surface.
   - [ ] Cost profile differs from the post-workout note's tiny extraction calls above — a
-        natural-language recipe/workout suggestion is a full generation task (existing Haiku/
-        Sonnet "complex task" routing in `Brand_Identity_Marketing.md`), not a new cost category.
-        What changes is invocation *frequency*: lowering the friction to ask likely increases
-        how often the Coach gets used at all — worth watching against the existing cost model
+        natural-language recipe/workout suggestion is a full generation task (Tier 2/3 routing
+        per `AI_Model_Strategy_Addendum.md`, superseding the old binary Haiku/Sonnet "complex
+        task" framing in `Brand_Identity_Marketing.md`), not a new cost category. What changes
+        is invocation *frequency*: lowering the friction to ask likely increases how often the
+        Coach gets used at all — worth watching against the cost model in `Cost_Model_Addendum.md`
         as this rolls out, not assuming it's cost-neutral just because per-call pricing hasn't
-        changed.
+        changed. Also now subject to the scope-check layer in
+        `AI_Guardrails_Spend_Control_Addendum.md` (free-text Coach input is one of its two named
+        surfaces), since this is exactly the kind of free-text entry point that addendum exists to bound.
 - [ ] **Off-Schedule Workout Planner** — optional Coach-assisted mode for the existing "add
       activity" feature, for situations with different equipment/space than usual (business
       trip, holiday, hotel gym). An extension of the Coach's suggestion capability, not a
@@ -598,7 +608,9 @@ the thing that's actually causing friction in daily use.
 - [ ] React Native (Expo) port of the validated web feature set
 - [ ] Apple HealthKit integration (read activity data)
 - [ ] Strava OAuth integration
-- [ ] RevenueCat subscriptions (freemium + household tier)
+- [ ] RevenueCat subscriptions (free tier + one all-inclusive paid tier — no feature gating
+      within the paid tier; free-tier scope is an open item pending beta feedback, see
+      `Monetization_Model_Addendum.md`)
 - [ ] Native push notifications (mood check-in, dinner prep reminder, evening coach nudge)
 - [ ] FaceID / TouchID (`expo-local-authentication`)
 - [ ] Photo food logging (calorie estimate from a photo)
@@ -641,7 +653,11 @@ two-person household. Revisit sequencing once Stage 7 ships and usage data exist
   discovery?). Not scheduled until the use case is defined.
 - **Multi-model AI routing** (Gemini/OpenAI alongside Claude) — deliberately deprioritized,
   see `Product_Roadmap.md` §3 and `Brand_Identity_Marketing.md`. Revisit post-PMF if API
-  cost at scale justifies the added engineering/safety-policy surface.
+  cost at scale justifies the added engineering/safety-policy surface. *(2026-08-09 resolved:
+  `AI_Model_Strategy_Addendum.md`'s provider-agnostic abstraction layer is not jumping the
+  queue — per Chris, it slots in wherever the dev roadmap naturally reaches it, no special
+  sequencing. Note it now also carries a second rationale beyond cost — provider-outage
+  resilience for the tiered task-routing model — see that addendum's "Core philosophy".)*
 - **Specialized/fine-tuned coaching agent** — running a purpose-built agent for the Coach
   role instead of a general-purpose model with a system prompt. Speculative architecture
   idea, not a concrete feature yet — revisit once usage volume and the adaptive-learning

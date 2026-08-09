@@ -94,26 +94,41 @@ closed; see the handoff notes.)*
 
 ## 4. Cost & financial model (from Notes 4/5, with adjusted assumptions)
 
-Upfront and infrastructure figures are reasonable and retained as-is:
+> **2026-08-09 — updated, resolved per Chris:** `Monetization_Model_Addendum.md` and
+> `Cost_Model_Addendum.md` are now authoritative; figures below are updated in place rather
+> than kept as stale history. Two decisions applied: (1) default to the new pricing — single
+> paid tier, **€4–7/mo per person or a couples bundle**, no premium tier, everything included;
+> (2) all figures converted to EUR at €1 ≈ $1.156 (2026-08-09 spot rate) since Chris is
+> EU-based — see `Cost_Model_Addendum.md` for the same conversion applied to infra costs. The
+> AI-cost line below is still an **approximation pending beta data** — `AI_Model_Strategy_
+> Addendum.md`'s 3-tier routing model replaces the old binary Haiku/Sonnet split this figure
+> was originally built on, and that addendum now carries an explicit open item for testing
+> real tier-to-model assignment during beta before this number gets firmed up.
 
-- **Upfront:** Apple Developer ($99/yr) + Google Play ($25 one-time) + domain/privacy page
-  (~$12/yr) + dev credits (~$30–50) — **$166–186**
-- **Monthly at 1,000 MAU:** Supabase Pro ($25) + AI API (~$111, assuming the Haiku/Sonnet
-  routing split described in Notes 4) — **$136/month**
+Upfront and infrastructure figures, converted to EUR:
 
-**Revenue — adjusted.** The original model assumes 5% paid conversion at $12/mo. That's
-optimistic for an indie app pre-launch; **1–3% is a more defensible planning range** for a
-niche category with no existing user base or brand recognition.
+- **Upfront:** Apple Developer (€86/yr) + Google Play (€22 one-time) + domain/privacy page
+  (~€10/yr) + dev credits (~€26–43) — **~€144–161**
+- **Monthly at 1,000 MAU:** Supabase Pro (€22) + AI API (~€96, still assuming the old
+  Haiku/Sonnet split — see caveat above) — **~€118/month** (approximate, pending beta-driven
+  recompute)
 
-| Conversion | Paying users (of 1,000) | Gross revenue | Net (after fees + infra) |
+**Revenue, recomputed at the new €4–7/mo pricing.** Conversion assumptions unchanged (1–3% is
+the defensible planning range for an indie app pre-launch, no existing user base or brand
+recognition); price is now a range instead of one flat number, so revenue is shown as a range
+too rather than false precision at a single point. Couples-bundle discount not modeled here —
+would lower the effective per-user figure somewhat but plausibly raise conversion; open item.
+
+| Conversion | Paying users (of 1,000) | Gross revenue (€4–7/mo range) | Net (approx, after 15% App Store fee + ~€118 infra) |
 |---|---|---|---|
-| 5% (original) | 50 | $600 | ~$374/mo |
-| 2% (conservative) | 20 | $240 | ~$14/mo |
-| 1% (bearish) | 10 | $120 | **negative** — infra costs exceed revenue |
+| 5% | 50 | €200–350 | ~€52–180/mo |
+| 2% (conservative) | 20 | €80–140 | roughly breakeven to negative (~€1 to –€50/mo) |
+| 1% (bearish) | 10 | €40–70 | **negative** — infra costs exceed revenue |
 
 **Implication, not a reason to stop:** the app doesn't need to be profitable at 1,000 MAU on
 day one — it needs to not be *ruinous* while conversion is unproven. The mitigations already
-identified (rate limits, hard API spending caps) matter more at low conversion than at high
+identified (rate limits, hard API spending caps, now the fuller layered approach in
+`AI_Guardrails_Spend_Control_Addendum.md`) matter more at low conversion than at high
 conversion, because they're what keeps the downside bounded while you find out which
 scenario you're actually in.
 
@@ -124,7 +139,7 @@ scenario you're actually in.
 | Risk | Level | Mitigation |
 |---|---|---|
 | Financial | Low | Usage-scaled costs, no fixed infrastructure commitment |
-| API cost abuse | Medium | Rate limits per user/day, hard spending caps in Anthropic dashboard |
+| API cost abuse | Medium | Rate limits per user/day, hard spending caps in Anthropic dashboard, now detailed as a layered scope-check (static rules file → cheap classifier → task model) plus a hard per-user spend cap in `AI_Guardrails_Spend_Control_Addendum.md` |
 | Legal/medical liability | Medium | ToS + health disclaimer, hardcoded "not a doctor" system prompt guardrails, cut medical lab uploads |
 | **GDPR / special category data** *(added)* | **Medium-High** | Health data (weight, body fat, cholesterol context) is Article 9 special category data. Needs explicit consent flow, documented lawful basis, and confirmation that the Anthropic API plan in use has zero-data-retention terms active, before any user outside your own household. Worth a real lawyer once beta users are non-family. |
 
@@ -140,5 +155,7 @@ scenario you're actually in.
   `Product_Roadmap.md`/`Feature_Roadmap.md` (item 0.4: Privacy Policy drafted 2026-08-03 but
   not yet published/linked from the app; in-app account deletion not yet built).
 - **Small Business Program (15% commission)** is correctly identified as available for
-  developers earning under $1M/year — worth applying for as soon as the developer account
+  developers earning under $1M/year (kept in USD deliberately — that's Apple's own
+  program-defined eligibility threshold, not one of this project's cost estimates, so it isn't
+  converted like the figures above) — worth applying for as soon as the developer account
   exists, since the discount doesn't apply retroactively.
