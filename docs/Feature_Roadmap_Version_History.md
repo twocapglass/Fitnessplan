@@ -5,6 +5,153 @@ history gets a new entry.
 
 ---
 
+## v1.19 — 2026-08-10
+
+Built onboarding integration for the fitness assessment — the next unblocked Stage 5 piece
+after v1.16–v1.18 (repeat-test scheduling and the progress trend view stay blocked on Rolling
+Plan Blocks and Stage 6, neither of which exist yet).
+
+- After a successful profile save in the Stage 1 onboarding survey, a new "One more thing" step
+  offers a baseline fitness test. Declining ("Skip for now") or the survey's own top-level skip
+  both just finish onboarding normally — genuinely optional, not a second nag layered on the
+  first.
+- **Reuses the timer widget's running/finish/feedback screens wholesale rather than building a
+  parallel flow** — an assessment is just a `workout_sessions` row with
+  `session_type='assessment'` and `linked_assessment_definition_id` set, so `openRunning()`,
+  `finishSession()`, and `openFeedbackPrompt()` needed zero changes. New code is only: a picker
+  screen (fetches `assessment_definitions`, one card per test), a `test_type` → timer-`mode` map
+  (`amrap`→amrap, `to_failure`/`timed`→the two open-stopwatch modes, `max_weight`→no timer at
+  all, a direct single-number entry screen instead), and an AMRAP-specific time-cap confirm step
+  (defaults to 60s, editable, since `assessment_definitions` has no target-duration column of
+  its own).
+- **Also reachable outside onboarding**: a "Take a fitness assessment instead" link on the
+  regular Start Workout setup screen opens the same picker — not required for this item, but a
+  small addition that gives ad hoc repeat-testing today rather than waiting on Rolling Plan
+  Blocks to automate it.
+- **Cross-script handoff**: the onboarding survey lives in the auth-gate script, the assessment
+  picker in the timer-widget script — two independent IIFEs. Bridged with a minimal public hook,
+  `window.CadenceWorkoutTimer.openAssessmentPicker()`, called via `setTimeout` after `onDone()`
+  closes the auth gate (so the app underneath is already usable regardless of what the person
+  picks). `openAssessmentPicker()` re-fetches membership itself if `householdId`/`personKey`
+  aren't set yet, removing any dependency on the two scripts' independent auth-state-change
+  listeners resolving in a particular order.
+- **Verification required a third-party stub, not just the existing `window.SupaClient` mock**:
+  the auth-gate script always overwrites `window.SupaClient` itself on load (built from a real
+  Supabase client), so testing the *real* onboarding code path — not a reimplementation of it —
+  needed `window.supabase.createClient` stubbed with a minimal Postgrest-style query-builder
+  mock, driving the full disclaimer → survey → save → baseline prompt → picker → running →
+  finish → feedback chain through actual Playwright clicks. All 4 `test_type`s verified this way
+  (`node --check`, zero console errors, zero unexpected calls).
+- **Two testing-methodology bugs caught and fixed along the way, not app bugs**: (1) an early
+  version of the query-builder mock's `.then()` invoked the callback but didn't return a real
+  Promise, so chained `.then()` calls in the real code silently resolved to `undefined` —
+  `getMyMembership()` always returned nothing even with correct stub data, which looked exactly
+  like an app bug until traced to the mock; (2) selectors like `div:has-text("Max Kettlebell
+  Deadlift") >> button:has-text("Start")` matched the wrong card, since `:has-text()` matches
+  *ancestor* containers too (every card's container "contains" every other card's text once you
+  count nested divs) — fixed by scoping to `div:has(> div:text-is("exact name"))`, same class of
+  issue as the Physical/Emotional row ambiguity in v1.17's test. Both are now written up in the
+  `cadence-dc-bundle-editing` memory for next time.
+- **A verification-rigor gap in my own process, also caught and fixed**: several earlier splices
+  in this session "verified" the untouched DC-bundle prefix against a reference file produced by
+  `git show HEAD:index.html > file`, which strips CRLF to LF on this Windows checkout — a
+  CRLF-containing search string against that reference silently found nothing, collapsing the
+  "prefix identical" check to comparing a near-empty slice and reporting a false positive.
+  `git diff --stat` (683 insertions, exactly one intentional deletion, zero unexpected changes
+  anywhere in the DC-bundle region) turned out to be the real integrity check the whole time —
+  switched to relying on `git diff` directly rather than a hand-rolled byte comparison.
+
+## v1.18 — 2026-08-10
+
+UX refinement to v1.17's perceived-effort input, per Chris's reference image: swapped the
+10-button number row for a 5-face tap-to-select picker (easy → maximal).
+
+- Simple flat SVG faces (circle, dot eyes, a curved/straight/angled mouth path, angled
+  eyebrows only on the most-strained face) drawn in the app's ink/ground palette — not colour
+  emoji, to stay consistent with the Modernist aesthetic. Selected face inverts to a solid
+  filled circle with the face still legible in the ground color, matching the reference image's
+  selected state exactly.
+- Mapped onto the existing `perceived_effort` column's 1–10 range at five representative values
+  (2/4/6/8/10) rather than changing the schema — the column still stores a plain 1–10 int either
+  way, only the input UI changed.
+- Every face carries an `aria-label`/`title` (Very easy / Easy / Moderate / Hard / Maximal
+  effort) even though only the two ends show a visible text label, matching the reference image's
+  layout while keeping the middle three meaningfully distinguishable for screen readers and
+  hover, and for test selectors.
+- Re-verified with the same two-layer approach: syntax check, full-app smoke test (unchanged
+  result — zero errors, auth-gate unaffected), and the stubbed-`SupaClient` harness updated to
+  click the new face buttons by `aria-label` instead of the old number buttons.
+
+## v1.17 — 2026-08-10
+
+Built the post-workout questionnaire UI, the natural next domino after v1.16's timer widget —
+same session, continued straight on. Marked `[x]` in Stage 5.
+
+- Hangs directly off the timer widget's Finish screen, exactly as flagged in v1.16: once
+  `finishSession()` successfully saves the session, it opens "How did that feel?" in the same
+  modal instead of just closing — a tap-to-select RPE row (1–10), Physical/Emotional state rows
+  (the shared 5-point great/good/okay/low/poor scale), and an optional free-text note, then Save
+  or Skip.
+- **Genuinely skippable in the data, not just the UI**: if Save is clicked with nothing selected,
+  it behaves exactly like Skip — no `upsertWorkoutFeedback()` call, no pointless all-null
+  feedback row written. Partial selections save only the fields actually picked.
+- **Testing caught a second real issue, this time in the test itself rather than the app**: an
+  initial click-through test used `button:has-text("Good")` to pick a value, but the Physical
+  and Emotional rows render the same 5 labels (Great/Good/Okay/Low/Poor), so the selector was
+  ambiguous — the resulting payload silently recorded the wrong `physical_state` and no
+  `emotional_state` at all, which looked exactly like a real app bug until the selectors were
+  scoped to each row via CSS adjacent-sibling (`div:text-is("Physical state") + div >>
+  button:text-is("Good")`), at which point the payload came out correct. Worth remembering for
+  future click-through tests of this widget: any UI with repeated-label button rows needs
+  row-scoped selectors, not text-only ones, or a failure looks identical to a real bug.
+- **Verification:** same two-layer approach as v1.16 — `node --check`, a full-app headless
+  smoke test (zero console errors, existing auth-gate unaffected, prefix byte-identical to
+  `git show HEAD:index.html`), and the stubbed-`SupaClient` harness extended with
+  `upsertWorkoutFeedback` and driven through both the filled-in and empty-submit paths.
+- **Still not built**: voice/text enrichment on top of the quick-tap default (its own nested
+  roadmap item, unchanged) — on-device transcription and a small Haiku extraction call, both
+  explicitly out of scope for this pass.
+
+## v1.16 — 2026-08-10
+
+Built the Stage 5 session timer's UI — the "build this first" shared dependency flagged since
+v1.13. Marked `[x]` in Stage 5.
+
+- **New `<script>` block appended to `index.html`**, after the existing SupaClient/auth-gate
+  script and before `</body>` — a floating "Start workout" trigger (bottom-right, shown once
+  signed in with an approved household membership) opens a Modernist-styled overlay: pick a
+  mode (AMRAP / For Time / Straight Sets / Timed Hold), set targets, Start. Running screen is
+  mode-specific (AMRAP: countdown + tap-to-increment rep counter; For Time/Timed Hold: count-up
+  stopwatch; Straight Sets: "Set N of target" with an auto-starting, skippable rest countdown).
+  Finish captures the final result and calls `updateWorkoutSession()`.
+- **Deliberately built as its own bolted-on overlay, not an edit inside the compiled DC
+  bundle** — same architectural choice as the original auth-gate/onboarding overlay (see
+  `cadence-dc-bundle-editing` memory). No existing DC tab has a natural home for a running timer
+  yet, so this sidesteps the entire risky extract→edit→splice→verify pipeline that a real
+  bundle edit would need. The trigger button is a placeholder entry point, not the final
+  intended UX — worth linking from inside the Today card later once a bundle edit is worth
+  doing.
+- **A real bug caught by testing, not by inspection:** the first draft called `buildModal()` in
+  both `openSetup()` and `openRunning()` without closing the previous modal first, silently
+  stacking two elements with the same `id="workout-timer-modal"` in the DOM. Invisible to a
+  human eye (the later element paints on top, same z-index), but a real duplicate-ID/DOM-leak
+  bug — every workout session would have left an orphaned hidden overlay behind permanently.
+  Fixed by calling `closeModal()` at the top of both functions.
+- **Verification:** `node --check` on the extracted JS; a full-app headless Playwright smoke
+  test (zero console errors, existing auth-gate overlay unaffected, byte-identical prefix up to
+  the insertion point verified against `git show HEAD:index.html`); a second, isolated test
+  harness with a stubbed `window.SupaClient` driving actual clicks through both the AMRAP and
+  Straight Sets flows end to end (trigger → setup → start → interact → finish → save → modal
+  closes → correct `startWorkoutSession`/`updateWorkoutSession` payloads recorded → no orphaned
+  duplicate-id elements left in the DOM) — this is what caught the bug above. A real signed-in
+  test through actual Supabase auth still needs Chris, same limitation as the original auth-gate
+  work (no way to click a real magic-link email from this environment).
+- **Still not built** (all now unblocked, explicitly next): pause/resume mid-session, timer
+  state surviving a page reload (in-memory only — the started `workout_sessions` row itself is
+  safe in the database, but local elapsed-time/rep-count state is not), onboarding integration
+  for the fitness assessment, repeat-test scheduling, the progress trend view, and the
+  post-workout questionnaire prompt (the Finish screen is the natural hand-off point once built).
+
 ## v1.15 — 2026-08-09
 
 Chris resolved all 7 discrepancies flagged in v1.14's addendum-integration pass. Decisions

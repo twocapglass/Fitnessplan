@@ -1144,7 +1144,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         window.SupaClient.upsertPersonProfile(householdId, personKey, personFields),
         window.SupaClient.upsertHouseholdProfile(householdId, householdFields)
       ]).then(function () {
-        onDone();
+        renderBaselinePrompt(onDone);
       }).catch(function (e) {
         console.error('[auth-gate] onboarding save failed', e);
         saveBtn.textContent = 'Save & continue'; saveBtn.disabled = false;
@@ -1163,6 +1163,41 @@ document.addEventListener('DOMContentLoaded', async function() {
       try { sessionStorage.setItem(skipKey, '1'); } catch (e) {}
       onDone();
     });
+    panel.appendChild(skipBtn);
+  }
+
+  // Shown only after an actual profile save (not after "Skip for now" above)
+  // -- someone who just skipped the whole survey almost certainly doesn't
+  // want a baseline-test prompt either. Genuinely optional either way: onDone
+  // fires first so the gate closes and the app underneath is usable
+  // regardless of what they pick here, then the assessment picker (a
+  // separate overlay, defined in the timer-widget script) opens on top if
+  // they opted in.
+  function renderBaselinePrompt(onDone) {
+    panel.innerHTML = '';
+    panel.appendChild(heading('One more thing'));
+    panel.appendChild(subtext(
+      'Want to log a quick baseline fitness test now? Totally optional — you can always do ' +
+      'this later.'
+    ));
+    var yesBtn = solidBtn('Let’s do it');
+    yesBtn.addEventListener('click', function () {
+      onDone();
+      setTimeout(function () {
+        if (window.CadenceWorkoutTimer && window.CadenceWorkoutTimer.openAssessmentPicker) {
+          window.CadenceWorkoutTimer.openAssessmentPicker();
+        }
+      }, 50);
+    });
+    panel.appendChild(yesBtn);
+
+    var skipBtn = document.createElement('button');
+    skipBtn.textContent = 'Skip for now';
+    css(skipBtn, {
+      width: '100%', padding: '10px', border: 'none', background: 'none', color: INK, opacity: '0.6',
+      fontFamily: 'inherit', fontSize: '13px', cursor: 'pointer', marginTop: '8px', textDecoration: 'underline'
+    });
+    skipBtn.addEventListener('click', onDone);
     panel.appendChild(skipBtn);
   }
 
@@ -1228,6 +1263,653 @@ document.addEventListener('DOMContentLoaded', async function() {
     supa.auth.getSession().then(function (r) { evaluate(r.data.session); });
     supa.auth.onAuthStateChange(function (_event, session) { evaluate(session); });
   }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();</script>
+
+<script>
+(function () {
+  var INK = '#201e1d', GROUND = '#f3f2f2', ACCENT = '#ec3013', MUTED = '#7d7979', LINE = '#eae9e9';
+
+  function css(el, styles) { for (var k in styles) el.style[k] = styles[k]; }
+
+  function heading(text) {
+    var h = document.createElement('div');
+    h.textContent = text;
+    css(h, { fontSize: '20px', fontWeight: '700', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.01em' });
+    return h;
+  }
+  function subtext(text) {
+    var p = document.createElement('div');
+    p.textContent = text;
+    css(p, { fontSize: '13px', color: INK, opacity: '0.7', marginBottom: '16px', lineHeight: '1.4' });
+    return p;
+  }
+  function divider() {
+    var d = document.createElement('div');
+    css(d, { borderTop: '2px solid ' + INK, margin: '20px 0' });
+    return d;
+  }
+  function solidBtn(label) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    css(b, { width: '100%', padding: '13px', border: '2px solid ' + INK, borderRadius: '0',
+      background: ACCENT, color: '#fff', fontFamily: 'inherit', fontSize: '14px', fontWeight: '700',
+      cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '10px' });
+    return b;
+  }
+  function ghostBtn(label) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    css(b, { width: '100%', padding: '11px', border: '2px solid ' + INK, borderRadius: '0',
+      background: 'transparent', color: INK, fontFamily: 'inherit', fontSize: '13px', fontWeight: '700',
+      cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '8px' });
+    return b;
+  }
+  function fieldStyle() {
+    return { width: '100%', boxSizing: 'border-box', padding: '10px 12px', margin: '6px 0 14px',
+      border: '2px solid ' + INK, borderRadius: '0', background: '#fff', color: INK,
+      fontFamily: 'inherit', fontSize: '15px' };
+  }
+  function fieldLabel(text) {
+    var l = document.createElement('div');
+    l.textContent = text;
+    css(l, { fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.02em', margin: '14px 0 6px' });
+    return l;
+  }
+  function radioRow(name, value, label, sub, checked) {
+    var wrap = document.createElement('label');
+    css(wrap, { display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '14px', margin: '8px 0', cursor: 'pointer' });
+    var input = document.createElement('input');
+    input.type = 'radio'; input.name = name; input.value = value;
+    if (checked) input.checked = true;
+    css(input, { marginTop: '3px' });
+    var textWrap = document.createElement('div');
+    var main = document.createElement('div');
+    main.textContent = label;
+    css(main, { fontWeight: '600' });
+    textWrap.appendChild(main);
+    if (sub) {
+      var subEl = document.createElement('div');
+      subEl.textContent = sub;
+      css(subEl, { fontSize: '12px', color: MUTED, marginTop: '2px' });
+      textWrap.appendChild(subEl);
+    }
+    wrap.appendChild(input); wrap.appendChild(textWrap);
+    return wrap;
+  }
+  function numberField(placeholder, defaultVal) {
+    var input = document.createElement('input');
+    input.type = 'number'; input.placeholder = placeholder;
+    if (defaultVal != null) input.value = defaultVal;
+    css(input, fieldStyle());
+    return input;
+  }
+  function errorBox(msg) {
+    var e = document.createElement('div');
+    e.textContent = msg;
+    css(e, { color: ACCENT, fontSize: '13px', marginTop: '8px', fontWeight: '600' });
+    return e;
+  }
+
+  var MODES = [
+    ['amrap', 'AMRAP', 'As many rounds/reps as possible in a fixed time — countdown clock, tap to count reps.'],
+    ['for_time', 'For Time', 'Complete the work as fast as possible — stopwatch counts up until you finish.'],
+    ['straight_sets', 'Straight Sets', 'A set number of rounds with rest between each — tracks sets and rests you between them.'],
+    ['timed_hold', 'Timed Hold', 'Hold or sustain something until you can\'t — stopwatch counts up until you stop.']
+  ];
+
+  function fmtTime(totalSeconds) {
+    var s = Math.max(0, Math.round(totalSeconds));
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (rem < 10 ? '0' : '') + rem;
+  }
+
+  // ---------------------------------------------------------------------
+  // Session Timer widget (Feature_Roadmap.md Stage 5 — "build this first").
+  // Deliberately built as its own overlay bolted onto the app, the same
+  // pattern as the auth-gate/onboarding overlay, rather than an edit inside
+  // the compiled DC bundle — no existing DC tab has a natural home for a
+  // running timer yet, and this sidesteps that whole risk surface. Ready to
+  // be linked from inside the DC app later (e.g. a "Start session" button on
+  // the Today card) once that bundle edit is worth doing; the trigger button
+  // below is a placeholder entry point, not the final intended UX home.
+  // ---------------------------------------------------------------------
+  var householdId = null, personKey = null;
+  var triggerBtn = null, modal = null, modalPanel = null;
+  var activeSession = null; // the workout_sessions row once a session has started
+  var tick = { intervalId: null, elapsedSec: 0, mode: null, targetDurationSeconds: null, targetRounds: null,
+    reps: 0, completedRounds: 0, resting: false, restRemaining: 0 };
+
+  function resetTick() {
+    if (tick.intervalId) { clearInterval(tick.intervalId); }
+    tick = { intervalId: null, elapsedSec: 0, mode: null, targetDurationSeconds: null, targetRounds: null,
+      reps: 0, completedRounds: 0, resting: false, restRemaining: 0 };
+  }
+
+  function buildTrigger() {
+    if (triggerBtn) return;
+    triggerBtn = document.createElement('button');
+    triggerBtn.id = 'workout-timer-trigger';
+    triggerBtn.textContent = '▶ Start workout';
+    css(triggerBtn, { position: 'fixed', bottom: '16px', right: '16px', zIndex: '99997',
+      border: '2px solid ' + INK, borderRadius: '0', background: ACCENT, color: '#fff',
+      fontFamily: "'Archivo', -apple-system, BlinkMacSystemFont, sans-serif", fontSize: '13px', fontWeight: '700',
+      padding: '13px 20px', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em',
+      boxShadow: '0 2px 10px rgba(32,30,29,0.25)' });
+    triggerBtn.addEventListener('click', function () { openSetup(); });
+    document.body.appendChild(triggerBtn);
+  }
+  function removeTrigger() { if (triggerBtn) { triggerBtn.remove(); triggerBtn = null; } }
+
+  function buildModal() {
+    modal = document.createElement('div');
+    modal.id = 'workout-timer-modal';
+    css(modal, { position: 'fixed', inset: '0', zIndex: '99999', background: 'rgba(32,30,29,0.6)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' });
+    modalPanel = document.createElement('div');
+    css(modalPanel, { width: '100%', maxWidth: '400px', maxHeight: '88vh', overflowY: 'auto',
+      background: GROUND, border: '2px solid ' + INK, padding: '28px 24px',
+      fontFamily: "'Archivo', -apple-system, BlinkMacSystemFont, sans-serif", color: INK });
+    modal.appendChild(modalPanel);
+    document.body.appendChild(modal);
+  }
+  function closeModal() { if (modal) { modal.remove(); modal = null; modalPanel = null; } }
+
+  // ---- Setup screen: pick a mode and its target(s), then Start ----
+  function openSetup() {
+    closeModal();
+    buildModal();
+    modalPanel.appendChild(heading('Start a workout'));
+    modalPanel.appendChild(subtext('Pick how you’re training this session.'));
+
+    var form = document.createElement('div');
+    MODES.forEach(function (m, i) { form.appendChild(radioRow('mode', m[0], m[1], m[2], i === 0)); });
+    modalPanel.appendChild(form);
+
+    var targetsWrap = document.createElement('div');
+    modalPanel.appendChild(targetsWrap);
+
+    function renderTargets(mode) {
+      targetsWrap.innerHTML = '';
+      if (mode === 'amrap') {
+        targetsWrap.appendChild(fieldLabel('Time cap (seconds)'));
+        targetsWrap.appendChild(numberField('e.g. 60', 60));
+      } else if (mode === 'straight_sets') {
+        targetsWrap.appendChild(fieldLabel('Number of sets'));
+        targetsWrap.appendChild(numberField('e.g. 3', 3));
+        targetsWrap.appendChild(fieldLabel('Rest between sets (seconds)'));
+        targetsWrap.appendChild(numberField('e.g. 60', 60));
+      }
+      // for_time and timed_hold need no target input -- both are open stopwatches.
+    }
+    renderTargets('amrap');
+    form.addEventListener('change', function (ev) {
+      if (ev.target.name === 'mode') renderTargets(ev.target.value);
+    });
+
+    var errEl = null;
+    var startBtn = solidBtn('Start');
+    startBtn.addEventListener('click', function () {
+      var mode = form.querySelector('input[name="mode"]:checked').value;
+      var inputs = targetsWrap.querySelectorAll('input');
+      var fields = { session_type: 'training', mode: mode };
+      if (mode === 'amrap') {
+        fields.target_duration_seconds = inputs[0] ? Number(inputs[0].value) || null : null;
+      } else if (mode === 'straight_sets') {
+        fields.target_rounds = inputs[0] ? Number(inputs[0].value) || null : null;
+        fields.target_duration_seconds = inputs[1] ? Number(inputs[1].value) || null : null;
+      }
+      startBtn.disabled = true; startBtn.textContent = 'Starting…';
+      beginSession(fields, function (err) {
+        startBtn.disabled = false; startBtn.textContent = 'Start';
+        if (!errEl) { errEl = errorBox(''); modalPanel.appendChild(errEl); }
+        errEl.textContent = err.message || 'Could not start the session.';
+      });
+    });
+    modalPanel.appendChild(startBtn);
+
+    var cancelBtn = ghostBtn('Cancel');
+    cancelBtn.addEventListener('click', closeModal);
+    modalPanel.appendChild(cancelBtn);
+
+    var assessmentLink = document.createElement('button');
+    assessmentLink.textContent = 'Take a fitness assessment instead';
+    css(assessmentLink, { width: '100%', padding: '10px', border: 'none', background: 'none', color: INK, opacity: '0.6',
+      fontFamily: 'inherit', fontSize: '13px', cursor: 'pointer', marginTop: '4px', textDecoration: 'underline' });
+    assessmentLink.addEventListener('click', function () { openAssessmentPicker(); });
+    modalPanel.appendChild(assessmentLink);
+  }
+
+  // Shared by the regular setup screen and the assessment flow below --
+  // creates the workout_sessions row and moves into the running screen.
+  function beginSession(fields, onError) {
+    window.SupaClient.startWorkoutSession(householdId, personKey, fields).then(function (row) {
+      activeSession = row;
+      resetTick();
+      tick.mode = fields.mode;
+      tick.targetDurationSeconds = fields.target_duration_seconds || null;
+      tick.targetRounds = fields.target_rounds || null;
+      openRunning();
+    }).catch(function (err) {
+      if (onError) onError(err); else alert(err.message || 'Could not start the session.');
+    });
+  }
+
+  // ---- Fitness assessment flow (Feature_Roadmap.md Stage 5 -- onboarding
+  // ---- integration). Reuses the running/finish/feedback screens above
+  // ---- wholesale -- an assessment is just a workout_sessions row with
+  // ---- session_type='assessment' and linked_assessment_definition_id set,
+  // ---- so nothing about the timer itself needs to know it's a test. Only
+  // ---- max_weight tests (a single lift, no clock) skip the timer entirely.
+  var ASSESSMENT_MODE_MAP = { amrap: 'amrap', to_failure: 'timed_hold', timed: 'for_time', max_weight: null };
+
+  function openAssessmentPicker() {
+    if (!householdId || !personKey) {
+      window.SupaClient.getMyMembership().then(function (m) {
+        if (m && m.status === 'approved') { householdId = m.household_id; personKey = m.person_key; renderAssessmentPickerModal(); }
+      }).catch(function () {});
+      return;
+    }
+    renderAssessmentPickerModal();
+  }
+
+  function renderAssessmentPickerModal() {
+    closeModal();
+    buildModal();
+    modalPanel.appendChild(heading('Baseline fitness test'));
+    modalPanel.appendChild(subtext('Pick one to log now, or skip — you can always do this later.'));
+    var listWrap = document.createElement('div');
+    modalPanel.appendChild(listWrap);
+
+    window.SupaClient.fetchAssessmentDefinitions().then(function (defs) {
+      listWrap.innerHTML = '';
+      defs.forEach(function (def) {
+        var card = document.createElement('div');
+        css(card, { border: '2px solid ' + INK, padding: '12px 14px', marginBottom: '10px' });
+        var name = document.createElement('div');
+        name.textContent = def.name;
+        css(name, { fontWeight: '700', fontSize: '14px', marginBottom: '4px' });
+        var desc = document.createElement('div');
+        desc.textContent = def.protocol_description || '';
+        css(desc, { fontSize: '12px', color: MUTED, marginBottom: '10px', lineHeight: '1.4' });
+        var startBtn = solidBtn('Start');
+        css(startBtn, { marginTop: '0' });
+        startBtn.addEventListener('click', function () { beginAssessment(def); });
+        card.appendChild(name); card.appendChild(desc); card.appendChild(startBtn);
+        listWrap.appendChild(card);
+      });
+    }).catch(function () {
+      listWrap.innerHTML = '';
+      listWrap.appendChild(errorBox('Could not load assessments — check your connection and try again.'));
+    });
+
+    var skipBtn = ghostBtn('Not now');
+    skipBtn.addEventListener('click', closeModal);
+    modalPanel.appendChild(skipBtn);
+  }
+
+  function beginAssessment(def) {
+    var mode = ASSESSMENT_MODE_MAP[def.test_type];
+    if (mode === null) { renderAssessmentDirectEntry(def); return; }
+    if (mode === 'amrap') { renderAssessmentAmrapSetup(def); return; }
+    // to_failure/timed assessments need no target -- both are open stopwatches,
+    // same as the for_time/timed_hold modes they're mapped onto.
+    beginSession({ session_type: 'assessment', mode: mode, linked_assessment_definition_id: def.id });
+  }
+
+  function renderAssessmentAmrapSetup(def) {
+    modalPanel.innerHTML = '';
+    modalPanel.appendChild(heading(def.name));
+    modalPanel.appendChild(subtext(def.protocol_description || ''));
+    modalPanel.appendChild(fieldLabel('Time cap (seconds)'));
+    var input = numberField('e.g. 60', 60);
+    modalPanel.appendChild(input);
+    var startBtn = solidBtn('Start');
+    startBtn.addEventListener('click', function () {
+      beginSession({
+        session_type: 'assessment', mode: 'amrap', linked_assessment_definition_id: def.id,
+        target_duration_seconds: Number(input.value) || 60
+      });
+    });
+    modalPanel.appendChild(startBtn);
+  }
+
+  // max_weight tests are a single logged number, not a timed effort -- start
+  // and finish the session in one step rather than running the clock UI.
+  function renderAssessmentDirectEntry(def) {
+    modalPanel.innerHTML = '';
+    modalPanel.appendChild(heading(def.name));
+    modalPanel.appendChild(subtext(def.protocol_description || ''));
+    modalPanel.appendChild(fieldLabel('Result (' + def.unit + ')'));
+    var input = numberField('e.g. 24');
+    modalPanel.appendChild(input);
+
+    var errEl = null;
+    var saveBtn = solidBtn('Save result');
+    saveBtn.addEventListener('click', function () {
+      var val = Number(input.value);
+      if (!val) {
+        if (!errEl) { errEl = errorBox(''); modalPanel.appendChild(errEl); }
+        errEl.textContent = 'Enter a result.';
+        return;
+      }
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      var sessionRow;
+      window.SupaClient.startWorkoutSession(householdId, personKey, { session_type: 'assessment', linked_assessment_definition_id: def.id }).then(function (row) {
+        sessionRow = row;
+        return window.SupaClient.updateWorkoutSession(row.id, { end_time: new Date().toISOString(), result_value: val });
+      }).then(function () {
+        openFeedbackPrompt(sessionRow.id);
+      }).catch(function (err) {
+        saveBtn.disabled = false; saveBtn.textContent = 'Save result';
+        if (!errEl) { errEl = errorBox(''); modalPanel.appendChild(errEl); }
+        errEl.textContent = err.message || 'Could not save the result.';
+      });
+    });
+    modalPanel.appendChild(saveBtn);
+  }
+
+  // ---- Running screen: the actual live timer, mode-specific ----
+  function openRunning() {
+    closeModal();
+    buildModal();
+    renderRunning();
+    tick.intervalId = setInterval(function () {
+      if (!tick.resting) tick.elapsedSec += 1;
+      else { tick.restRemaining -= 1; if (tick.restRemaining <= 0) tick.resting = false; }
+      renderRunning();
+    }, 1000);
+  }
+
+  function bigClock(label, value) {
+    var wrap = document.createElement('div');
+    css(wrap, { textAlign: 'center', margin: '8px 0 20px' });
+    var lab = document.createElement('div');
+    lab.textContent = label;
+    css(lab, { fontSize: '11px', fontWeight: '700', letterSpacing: '0.12em', textTransform: 'uppercase', color: MUTED, marginBottom: '6px' });
+    var val = document.createElement('div');
+    val.textContent = value;
+    css(val, { fontSize: '52px', fontWeight: '700', fontVariantNumeric: 'tabular-nums', lineHeight: '1' });
+    wrap.appendChild(lab); wrap.appendChild(val);
+    return wrap;
+  }
+
+  function renderRunning() {
+    if (!modalPanel) return;
+    var scrollTop = modalPanel.scrollTop;
+    modalPanel.innerHTML = '';
+    modalPanel.appendChild(heading(MODES.filter(function (m) { return m[0] === tick.mode; })[0][1]));
+
+    if (tick.mode === 'amrap') {
+      var remaining = tick.targetDurationSeconds != null ? tick.targetDurationSeconds - tick.elapsedSec : null;
+      var timeUp = remaining != null && remaining <= 0;
+      modalPanel.appendChild(bigClock(timeUp ? 'Time’s up' : 'Time remaining', fmtTime(remaining != null ? remaining : tick.elapsedSec)));
+      var repWrap = document.createElement('div');
+      css(repWrap, { textAlign: 'center', margin: '4px 0 16px' });
+      var repCount = document.createElement('div');
+      repCount.textContent = tick.reps;
+      css(repCount, { fontSize: '36px', fontWeight: '700', marginBottom: '10px' });
+      repWrap.appendChild((function () { var l = document.createElement('div'); l.textContent = 'Reps'; css(l, { fontSize: '11px', fontWeight: '700', letterSpacing: '0.12em', textTransform: 'uppercase', color: MUTED }); return l; })());
+      repWrap.appendChild(repCount);
+      var tapBtn = document.createElement('button');
+      tapBtn.textContent = '+1 rep';
+      css(tapBtn, { width: '100%', padding: '22px', border: '2px solid ' + INK, background: INK, color: '#fff',
+        fontFamily: 'inherit', fontSize: '16px', fontWeight: '700', cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.04em' });
+      tapBtn.addEventListener('click', function () { tick.reps += 1; renderRunning(); });
+      repWrap.appendChild(tapBtn);
+      modalPanel.appendChild(repWrap);
+    } else if (tick.mode === 'for_time' || tick.mode === 'timed_hold') {
+      modalPanel.appendChild(bigClock('Elapsed', fmtTime(tick.elapsedSec)));
+    } else if (tick.mode === 'straight_sets') {
+      var setsLabel = tick.targetRounds ? ('Set ' + (tick.completedRounds + 1) + ' of ' + tick.targetRounds) : ('Set ' + (tick.completedRounds + 1));
+      if (tick.resting) {
+        modalPanel.appendChild(bigClock('Resting — ' + setsLabel, fmtTime(tick.restRemaining)));
+        var skipBtn = ghostBtn('Skip rest');
+        skipBtn.addEventListener('click', function () { tick.resting = false; tick.restRemaining = 0; renderRunning(); });
+        modalPanel.appendChild(skipBtn);
+      } else {
+        modalPanel.appendChild(bigClock('Elapsed', fmtTime(tick.elapsedSec)));
+        var completeBtn = solidBtn('Complete set (' + setsLabel + ')');
+        completeBtn.addEventListener('click', function () {
+          tick.completedRounds += 1;
+          if (tick.targetDurationSeconds) { tick.resting = true; tick.restRemaining = tick.targetDurationSeconds; }
+          renderRunning();
+        });
+        modalPanel.appendChild(completeBtn);
+      }
+    }
+
+    modalPanel.appendChild(divider());
+    var finishBtn = solidBtn('Finish session');
+    css(finishBtn, { background: INK });
+    finishBtn.addEventListener('click', openFinish);
+    modalPanel.appendChild(finishBtn);
+
+    var cancelBtn = ghostBtn('Cancel without saving results');
+    cancelBtn.addEventListener('click', function () {
+      if (!confirm('End this session without recording results?')) return;
+      finishSession({});
+    });
+    modalPanel.appendChild(cancelBtn);
+    modalPanel.scrollTop = scrollTop;
+  }
+
+  // ---- Finish screen: confirm/enter final result, then save ----
+  function openFinish() {
+    if (tick.intervalId) { clearInterval(tick.intervalId); tick.intervalId = null; }
+    modalPanel.innerHTML = '';
+    modalPanel.appendChild(heading('Session complete'));
+
+    var fields = function () { return {}; };
+
+    if (tick.mode === 'amrap') {
+      modalPanel.appendChild(fieldLabel('Reps completed'));
+      var repsInput = numberField('Reps', tick.reps);
+      modalPanel.appendChild(repsInput);
+      fields = function () { return { completed_reps: Number(repsInput.value) || 0 }; };
+    } else if (tick.mode === 'for_time') {
+      modalPanel.appendChild(subtext('Finishing time: ' + fmtTime(tick.elapsedSec)));
+      modalPanel.appendChild(fieldLabel('Distance (km, optional)'));
+      var distInput = numberField('optional');
+      modalPanel.appendChild(distInput);
+      fields = function () { return { result_value: tick.elapsedSec, distance: distInput.value ? Number(distInput.value) : null }; };
+    } else if (tick.mode === 'timed_hold') {
+      modalPanel.appendChild(subtext('Hold time: ' + fmtTime(tick.elapsedSec)));
+      fields = function () { return { result_value: tick.elapsedSec }; };
+    } else if (tick.mode === 'straight_sets') {
+      modalPanel.appendChild(fieldLabel('Sets completed'));
+      var roundsInput = numberField('Sets', tick.completedRounds);
+      modalPanel.appendChild(roundsInput);
+      fields = function () { return { completed_rounds: Number(roundsInput.value) || 0 }; };
+    }
+
+    var errEl = null;
+    var saveBtn = solidBtn('Save session');
+    saveBtn.addEventListener('click', function () {
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      finishSession(fields(), function (err) {
+        saveBtn.disabled = false; saveBtn.textContent = 'Save session';
+        if (!errEl) { errEl = errorBox(''); modalPanel.appendChild(errEl); }
+        errEl.textContent = err.message || 'Could not save the session.';
+      });
+    });
+    modalPanel.appendChild(saveBtn);
+  }
+
+  function finishSession(resultFields, onError) {
+    var payload = Object.assign({ end_time: new Date().toISOString() }, resultFields);
+    var sessionId = activeSession.id;
+    window.SupaClient.updateWorkoutSession(sessionId, payload).then(function () {
+      resetTick();
+      activeSession = null;
+      openFeedbackPrompt(sessionId);
+    }).catch(function (err) {
+      console.error('[workout-timer] save failed', err);
+      if (onError) onError(err); else alert(err.message || 'Could not save the session.');
+    });
+  }
+
+  // ---- Optional post-workout questionnaire, shown right after a session
+  // ---- ends. Genuinely skippable -- an empty submit behaves like Skip
+  // ---- rather than writing a pointless all-null feedback row.
+  var FEEDBACK_STATE_OPTIONS = [['great', 'Great'], ['good', 'Good'], ['okay', 'Okay'], ['low', 'Low'], ['poor', 'Poor']];
+
+  // 5-face effort picker, mapped onto workout_feedback.perceived_effort's
+  // existing 1-10 RPE scale (2/4/6/8/10) rather than a schema change --
+  // matches Chris's reference image (5 faces, only the two ends labelled).
+  var EFFORT_LEVELS = [
+    { value: 2, label: 'Easy', ariaLabel: 'Very easy', mouth: 'M9,17 Q16,25 23,17', brows: null },
+    { value: 4, label: '', ariaLabel: 'Easy', mouth: 'M10,18 Q16,22 22,18', brows: null },
+    { value: 6, label: '', ariaLabel: 'Moderate', mouth: 'M10,19 L22,19', brows: null },
+    { value: 8, label: '', ariaLabel: 'Hard', mouth: 'M10,20 Q16,17 22,20', brows: null },
+    { value: 10, label: 'Maximal', ariaLabel: 'Maximal effort', mouth: 'M9,22 Q16,15 23,22', brows: [[8, 9, 13, 12], [24, 9, 19, 12]] }
+  ];
+
+  function faceSvg(level, selected) {
+    var stroke = selected ? GROUND : INK;
+    var brows = level.brows ? level.brows.map(function (b) {
+      return '<line x1="' + b[0] + '" y1="' + b[1] + '" x2="' + b[2] + '" y2="' + b[3] + '" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>';
+    }).join('') : '';
+    return '<svg width="40" height="40" viewBox="0 0 32 32" style="display:block">' +
+      '<circle cx="16" cy="16" r="14" fill="none" stroke="' + stroke + '" stroke-width="2"/>' +
+      '<circle cx="11" cy="13" r="1.6" fill="' + stroke + '"/>' +
+      '<circle cx="21" cy="13" r="1.6" fill="' + stroke + '"/>' +
+      brows +
+      '<path d="' + level.mouth + '" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  function feedbackStateRow(labelText, onPick) {
+    modalPanel.appendChild(fieldLabel(labelText));
+    var row = document.createElement('div');
+    css(row, { display: 'flex', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' });
+    var btns = [];
+    FEEDBACK_STATE_OPTIONS.forEach(function (o) {
+      var b = document.createElement('button');
+      b.textContent = o[1];
+      css(b, { flex: '1', minWidth: '58px', padding: '9px 4px', border: '2px solid ' + INK, background: 'transparent',
+        color: INK, fontFamily: 'inherit', fontSize: '12px', fontWeight: '700', cursor: 'pointer', textTransform: 'uppercase' });
+      b.addEventListener('click', function () {
+        onPick(o[0]);
+        btns.forEach(function (bb) {
+          var active = bb.val === o[0];
+          css(bb.el, { background: active ? INK : 'transparent', color: active ? '#fff' : INK });
+        });
+      });
+      btns.push({ el: b, val: o[0] });
+      row.appendChild(b);
+    });
+    modalPanel.appendChild(row);
+  }
+
+  function openFeedbackPrompt(sessionId) {
+    modalPanel.innerHTML = '';
+    modalPanel.appendChild(heading('How did that feel?'));
+    modalPanel.appendChild(subtext('Optional, takes a few seconds — helps your coach tune future sessions.'));
+
+    var effort = null, physical = null, emotional = null;
+
+    modalPanel.appendChild(fieldLabel('Perceived effort'));
+    var effortRow = document.createElement('div');
+    css(effortRow, { display: 'flex', justifyContent: 'space-between', marginBottom: '10px' });
+    var effortBtns = [];
+    EFFORT_LEVELS.forEach(function (lvl, idx) {
+      var wrap = document.createElement('div');
+      css(wrap, { display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '1' });
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', lvl.ariaLabel);
+      btn.title = lvl.ariaLabel;
+      css(btn, { width: '48px', height: '48px', borderRadius: '50%', border: 'none', background: 'transparent', padding: '0', cursor: 'pointer' });
+      btn.innerHTML = faceSvg(lvl, false);
+      btn.addEventListener('click', function () {
+        effort = lvl.value;
+        effortBtns.forEach(function (eb, i) {
+          var selected = i === idx;
+          css(eb, { background: selected ? INK : 'transparent' });
+          eb.innerHTML = faceSvg(EFFORT_LEVELS[i], selected);
+        });
+      });
+      effortBtns.push(btn);
+      wrap.appendChild(btn);
+
+      var lab = document.createElement('div');
+      lab.textContent = lvl.label;
+      css(lab, { fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', color: MUTED, marginTop: '4px', height: '14px' });
+      wrap.appendChild(lab);
+
+      effortRow.appendChild(wrap);
+    });
+    modalPanel.appendChild(effortRow);
+
+    feedbackStateRow('Physical state', function (v) { physical = v; });
+    feedbackStateRow('Emotional state', function (v) { emotional = v; });
+
+    modalPanel.appendChild(fieldLabel('Anything to add? (optional)'));
+    var notesInput = document.createElement('textarea');
+    notesInput.rows = 2;
+    notesInput.placeholder = 'e.g. lower back was fine warming up, only bothered me on the last few reps';
+    css(notesInput, fieldStyle());
+    modalPanel.appendChild(notesInput);
+
+    var errEl = null;
+    var saveBtn = solidBtn('Save feedback');
+    saveBtn.addEventListener('click', function () {
+      var payload = {};
+      if (effort != null) payload.perceived_effort = effort;
+      if (physical != null) payload.physical_state = physical;
+      if (emotional != null) payload.emotional_state = emotional;
+      if (notesInput.value.trim()) payload.notes = notesInput.value.trim();
+      if (Object.keys(payload).length === 0) { closeModal(); return; }
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      window.SupaClient.upsertWorkoutFeedback(sessionId, payload).then(function () {
+        closeModal();
+      }).catch(function (err) {
+        saveBtn.disabled = false; saveBtn.textContent = 'Save feedback';
+        if (!errEl) { errEl = errorBox(''); modalPanel.appendChild(errEl); }
+        errEl.textContent = err.message || 'Could not save feedback.';
+      });
+    });
+    modalPanel.appendChild(saveBtn);
+
+    var skipBtn = ghostBtn('Skip');
+    skipBtn.addEventListener('click', closeModal);
+    modalPanel.appendChild(skipBtn);
+  }
+
+  // ---- Auth-aware trigger visibility ----
+  function checkAuthAndInit() {
+    if (!window.SupaClient) return;
+    window.SupaClient.getSession().then(function (session) {
+      if (!session) { householdId = null; personKey = null; removeTrigger(); return; }
+      window.SupaClient.getMyMembership().then(function (m) {
+        if (m && m.status === 'approved') {
+          householdId = m.household_id; personKey = m.person_key;
+          buildTrigger();
+        } else {
+          householdId = null; personKey = null; removeTrigger();
+        }
+      }).catch(function () { removeTrigger(); });
+    }).catch(function () { removeTrigger(); });
+  }
+
+  function init() {
+    if (!window.SupaClient) { console.error('[workout-timer] window.SupaClient not found — load order issue'); return; }
+    checkAuthAndInit();
+    window.SupaClient.client().auth.onAuthStateChange(function () { checkAuthAndInit(); });
+  }
+
+  // Public hook so the onboarding survey (a separate script block) can offer
+  // the baseline test right after someone finishes their profile, without
+  // reaching into this closure's internals.
+  window.CadenceWorkoutTimer = { openAssessmentPicker: openAssessmentPicker };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

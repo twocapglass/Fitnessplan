@@ -1,6 +1,6 @@
 # Feature Roadmap — Master Tracker
 
-**Version 1.15** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
+**Version 1.19** — see [Feature_Roadmap_Version_History.md](./Feature_Roadmap_Version_History.md)
 for the changelog.
 
 This is the living, working list of everything left to build, in the order it makes sense to
@@ -348,9 +348,9 @@ list, portioned for both of you" without manual recalculation.
 - [ ] Coach exercise suggestions filtered by the Stage 1 equipment/space profile (hard-exclude
       contraindicated exercises per the person's own injury data, soft-prefer liked
       equipment/space matches)
-- [~] **Session timer** (added 2026-08-05, from `Feature_Addendum_2.md` — the actual missing
+- [x] **Session timer** (added 2026-08-05, from `Feature_Addendum_2.md` — the actual missing
       source for the two items merged below on 2026-08-04, found and merged same week; see
-      [[cadence-handoff-gaps]]-style note in the version history). **Build this first** — it's
+      [[cadence-handoff-gaps]]-style note in the version history). **Built this first** — it's
       the shared dependency the next two items, Off-Schedule Workout Planner below, and Stage
       6's Couples Harmony Workouts interval harmonization all quietly assume exists.
       **Schema/backend done (2026-08-05)**, `sql/015_session_timer_and_assessments.sql`: one
@@ -365,10 +365,30 @@ list, portioned for both of you" without manual recalculation.
       (`household_id not null`, unlike exercises/ingredients/recipes) since sessions are
       personal activity logs, not a shared reference library. `window.SupaClient.
       startWorkoutSession()`/`updateWorkoutSession()`/`fetchWorkoutSessions()` added.
-      **Timer widget UI not built** — start/pause/stop controls, the AMRAP countdown with
-      tap-to-increment counter, the `for_time` stopwatch, `straight_sets` rest timers — same
-      "needs the compiled-bundle pipeline, worth designing the UX first" deferral as the
-      Exercise/Recipe browsers.
+      **Timer widget UI built (2026-08-10)** — a floating "Start workout" trigger (bottom-right,
+      visible once signed in with an approved household) opens a Modernist-styled overlay: pick
+      a mode (AMRAP / For Time / Straight Sets / Timed Hold), set targets, Start calls
+      `startWorkoutSession()`. Running screen is mode-specific — AMRAP shows a countdown clock
+      plus a tap-to-increment rep counter, For Time/Timed Hold show a plain count-up stopwatch,
+      Straight Sets tracks "Set N of target" with an auto-starting rest countdown (skippable)
+      between sets. Finish prompts for/confirms the final result (reps, sets, distance, or
+      elapsed time depending on mode) and calls `updateWorkoutSession()` to close the session.
+      **Built the same way as the auth-gate/onboarding overlay — a standalone script bolted on
+      top of the app, not an edit inside the compiled DC bundle** — see
+      `cadence-dc-bundle-editing` memory; no existing DC tab had a natural home for a running
+      timer yet, and this sidesteps that whole risk surface entirely. The trigger button is a
+      placeholder entry point, not the final intended UX — worth linking from inside the Today
+      card (e.g. a "Start session" button per person) once that bundle edit is worth doing.
+      Verified via a headless Playwright smoke test (zero console errors, existing auth-gate
+      unaffected) and a stubbed-`SupaClient` click-through test exercising the AMRAP and
+      Straight Sets flows end to end (a real signed-in test still needs Chris — same limitation
+      as the original auth-gate work). **Still not built**: pause/resume (a workout can be
+      started/finished but not paused mid-session — acceptable gap for v1, worth adding if it
+      turns out to matter in practice), persistence across a page reload (the running timer's
+      elapsed time/reps live in memory only — a reload mid-session loses that local state,
+      though the started `workout_sessions` row itself is safely in the database), onboarding
+      integration for the fitness assessment, repeat-test scheduling, the progress trend view,
+      and the post-workout questionnaire prompt — all explicitly next now that this exists.
 - [~] **Standard onboarding fitness assessment, with repeat testing** (added 2026-08-05, from
       `Feature_Addendum_2.md`) — a baseline fitness check (AMRAP, to-failure, max weight,
       distance, or timed-set style), repeated at intervals so progress is visible over time
@@ -382,11 +402,25 @@ list, portioned for both of you" without manual recalculation.
       deadlift for 5 reps (max_weight, unit kg). A completed assessment is just a
       `workout_sessions` row with `session_type = 'assessment'` — reuses the session timer above
       rather than parallel logging. `window.SupaClient.fetchAssessmentDefinitions()` added.
-      **Not built**: onboarding integration (initial test extends Stage 1's flow), repeat-test
-      scheduling (extends Rolling Plan Blocks below, at block boundaries), and the progress
-      trend view (alongside Stage 6's progress pictures and the Coach summary dashboard below)
-      — all need the timer widget above to exist first.
-- [~] **Post-workout questionnaire** (added 2026-08-05, from `Feature_Addendum_2.md` — this
+      **Onboarding integration built (2026-08-10)**: after a successful "Save & continue" on the
+      Stage 1 profile survey (not after "Skip for now" — someone skipping the whole survey
+      almost certainly doesn't want a test prompt either), a "One more thing — want to log a
+      quick baseline fitness test now?" step offers an assessment picker. Picking a definition
+      reuses the session timer's running/finish/feedback screens wholesale — an assessment is
+      just a `workout_sessions` row with `session_type = 'assessment'` and
+      `linked_assessment_definition_id` set, so the timer itself doesn't need to know it's a
+      test — mapped by `test_type`: `amrap` → the AMRAP timer (time cap defaults to 60s,
+      editable), `to_failure`/`timed` → the open stopwatch modes (no target needed), `max_weight`
+      → a direct single-number entry screen with no clock at all (start and finish the session
+      in one step). Also reachable any time afterward via a "Take a fitness assessment instead"
+      link on the regular Start Workout setup screen, not just during onboarding — a small bonus
+      that gives ad hoc repeat-testing today, ahead of Rolling Plan Blocks automating it later.
+      Exposed as `window.CadenceWorkoutTimer.openAssessmentPicker()`, a small public hook so the
+      onboarding survey (a separate script) can trigger it without reaching into the timer
+      widget's closure. **Not built**: repeat-test scheduling (extends Rolling Plan Blocks below,
+      at block boundaries — can't be built before that item exists) and the progress trend view
+      (alongside Stage 6's progress pictures and the Coach summary dashboard, neither built yet).
+- [x] **Post-workout questionnaire** (added 2026-08-05, from `Feature_Addendum_2.md` — this
       replaces the placeholder reconstruction merged 2026-08-04 before this document was found;
       see the version history for what changed). Optional prompt after a session ends: how it
       felt physically/emotionally, reps/sets/distance for objective modes. Depends on the
@@ -397,9 +431,17 @@ list, portioned for both of you" without manual recalculation.
       added same-day in `sql/016_fix_workout_feedback_uniqueness.sql` once
       `upsertWorkoutFeedback()`'s `onConflict` needed it to actually function — perceived_effort
       1–10 RPE-style, physical_state, emotional_state, notes). `window.SupaClient.
-      upsertWorkoutFeedback()` added. **Not built**: the actual optional-prompt UI/flow — needs
-      the timer widget above to exist first (there's no "session that just ended" to prompt
-      about yet). **`physical_state`/`emotional_state` reuse the
+      upsertWorkoutFeedback()` added. **UI built (2026-08-10)**, hanging directly off the timer
+      widget's Finish screen as planned — "How did that feel?" shows a 5-face tap-to-select
+      effort picker (easy → maximal, per Chris's reference — simple flat SVG faces matching the
+      Modernist ink-on-cream style, not colour emoji; mapped onto the existing 1–10
+      `perceived_effort` column at 2/4/6/8/10 rather than a schema change), a Physical state row
+      and an Emotional state row (both the shared 5-point great/good/okay/low/poor scale), and
+      an optional free-text note, then Save or Skip.
+      **Genuinely skippable, not just in UX but in the data too**: submitting with nothing
+      selected behaves exactly like Skip (no `upsertWorkoutFeedback()` call, no pointless
+      all-null row written) rather than technically-optional-but-still-writes-something.
+      **`physical_state`/`emotional_state` reuse the
       same scale as Stage 6's existing "How am I feeling" Today-tab input — one mood vocabulary
       used in two contexts (daily check-in, post-workout), not a second one invented** — this is
       the resolution to the overlap flagged when Addendum 4/5 were merged without this document.
@@ -409,7 +451,8 @@ list, portioned for both of you" without manual recalculation.
       progression logic (hold/increase/back off) and it's one tap, not a burden. Pairs directly
       with the existing `content_feedback` idea below — a session that felt terrible is exactly
       the kind of signal that should influence what the Coach suggests next, the same way a
-      disliked recipe does.
+      disliked recipe does. **Not built** (deliberately out of scope for this pass, tracked as
+      its own nested item below): voice/text enrichment on top of this quick-tap default.
   - [ ] **Voice/text enrichment** (from `Feature_Addendum_4.md`) — on top of the fast sliders/
         icons default (done in under 10 seconds), an optional "want to tell your coach more?"
         step lets someone type or speak a free-text note instead of/alongside the sliders —
